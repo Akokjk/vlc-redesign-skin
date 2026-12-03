@@ -1,4 +1,4 @@
-From 7670051df5b13ae85b3870e06e9c861df78c1a92 Mon Sep 17 00:00:00 2001
+From 1142372b2cbf388f0fdfdd728739597c578a2e01 Mon Sep 17 00:00:00 2001
 From: Akokjk <3386146+Akokjk@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 17:40:05 -0500
 Subject: [PATCH] qt: VLC Redesign look after Juxtopposed's redesign
@@ -18,10 +18,14 @@ A fan-made port of the player screen from Juxtopposed's VLC redesign
   is in the toolbar, giving one thin row
 - play button is an accent pill with a dark glyph, grey while playing
 - controls are pinned by default (solid bars above and below the video)
+- first-run wizard: "Modern" now selects the redesign style, and both
+  layouts keep the controls pinned (it used to reset the toolbar to the
+  stock style and unpin the controls)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  modules/gui/qt/Makefile.am                    |   1 +
+ .../qt/dialogs/firstrun/firstrunwizard.cpp    |   6 +-
  .../toolbar/controlbar_profile_model.cpp      |  67 ++++++++++
  .../toolbar/controlbar_profile_model.hpp      |   3 +-
  modules/gui/qt/meson.build                    |   1 +
@@ -35,7 +39,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  modules/gui/qt/qt.cpp                         |   2 +-
  modules/gui/qt/style/systempalette.cpp        |   2 +-
  modules/gui/qt/style/systempalette.hpp        |  18 +--
- 14 files changed, 244 insertions(+), 30 deletions(-)
+ 15 files changed, 247 insertions(+), 33 deletions(-)
  create mode 100644 modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
 
 diff --git a/modules/gui/qt/Makefile.am b/modules/gui/qt/Makefile.am
@@ -50,6 +54,37 @@ index 6cdea34..e0d136b 100644
  	player/qml/controlbarcontrols/ArtworkInfoWidget.qml \
  	player/qml/controlbarcontrols/AspectRatioWidget.qml \
  	player/qml/controlbarcontrols/AtoBButton.qml \
+diff --git a/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp b/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
+index 134de86..d8b9716 100644
+--- a/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
++++ b/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
+@@ -96,7 +96,7 @@ FirstRunWizard::FirstRunWizard( qt_intf_t *_p_intf, QWidget *parent)
+     ui.modernButton->setToolTip( qtr("<ul>"
+                                      "<li>Client-side decoration</li>"
+                                      "<li>No toolbar menu</li>"
+-                                     "<li>Video controls unpinned</li>"
++                                     "<li>VLC Redesign toolbar, pinned video controls</li>"
+                                      "</ul>") );
+ 
+     /* Remove the cancel button */
+@@ -145,7 +145,7 @@ void FirstRunWizard::finish()
+     config_PutInt( "qt-menubar", ui.layoutGroup->checkedId() );
+     config_PutInt( "qt-titlebar", ui.layoutGroup->checkedId() );
+ 
+-    config_PutInt( "qt-pin-controls", ui.layoutGroup->checkedId() );
++    config_PutInt( "qt-pin-controls", 1 ); // VLC Redesign: solid bars in both layouts
+ 
+     {
+         ControlbarProfileModel* controlbarModel = p_intf->p_mi->controlbarProfileModel();
+@@ -155,7 +155,7 @@ void FirstRunWizard::finish()
+         if( ui.layoutGroup->checkedId() )
+             style = ControlbarProfileModel::Style::CLASSIC_STYLE;
+         else
+-            style = ControlbarProfileModel::Style::DEFAULT_STYLE;
++            style = ControlbarProfileModel::Style::REDESIGN_STYLE;
+ 
+         std::unique_ptr<ControlbarProfile> profile( controlbarModel->generateProfileFromStyle( style ) );
+         assert( profile );
 diff --git a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
 index ec8476e..270d9a9 100644
 --- a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp

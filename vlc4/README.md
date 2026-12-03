@@ -28,7 +28,7 @@ Paused, the play pill turns orange:
 
 ## What the patch changes
 
-`0001-qt-vlc-redesign.patch` touches 14 files in `modules/gui/qt` (+244/−30):
+`0001-qt-vlc-redesign.patch` touches 15 files in `modules/gui/qt` (+247/−33):
 
 - **Colours:** the redesign's VLC orange `#D37918` and `#1B1B1B` greys. The bars use `#1B1B1B` instead of
   black. VLC 4's own *accent colour* setting still works, which is the video's "choose your own colour".
@@ -41,6 +41,8 @@ Paused, the play pill turns orange:
   - When the inline seek bar is in the toolbar, the separate slider row disappears.
 - **Play button:** an accent-coloured pill with a dark ▶, which turns grey with ⏸ while playing.
 - **Solid bars:** controls are pinned by default, as solid bars above and below the video.
+- **First-run wizard:** VLC 4's welcome screen applies the redesign too. *Modern* picks the redesign toolbar,
+  and both choices keep the bars pinned.
 
 All of this goes through VLC 4's existing toolbar system. You can switch styles or rearrange the row in
 **Tools → Customize Interface**, and the new seek bar is available to drag into any style.
@@ -72,8 +74,9 @@ vlc4/run.sh ~/vlc4-redesign video.mp4
 - **VLC crashes as soon as a video starts, with `wl_proxy_create_wrapper` in the backtrace.** VLC's EGL video output
   guessed the wrong display platform. `run.sh` sets `EGL_PLATFORM=x11` on X11 to prevent this; set it yourself
   if you run the binary directly.
-- **Old layout after updating.** Existing VLC 4 users keep their saved toolbar. Pick **"VLC Redesign (Juxtopposed)"**
-  in **Tools → Customize Interface**.
+- **Old layout.** If you already used VLC 4 (or went through its welcome screen before this fix), your saved
+  toolbar wins. Pick **"VLC Redesign (Juxtopposed)"** in **Tools → Customize Interface**, and turn on
+  **Pin video controls** in the preferences for the solid bars.
 
 ## Licence
 
