@@ -1,4 +1,4 @@
-From 1142372b2cbf388f0fdfdd728739597c578a2e01 Mon Sep 17 00:00:00 2001
+From a9513cc4828144786eb427c5a79b188e39d0b746 Mon Sep 17 00:00:00 2001
 From: Akokjk <3386146+Akokjk@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 17:40:05 -0500
 Subject: [PATCH] qt: VLC Redesign look after Juxtopposed's redesign
@@ -8,6 +8,8 @@ A fan-made port of the player screen from Juxtopposed's VLC redesign
 
 - palette: the redesign's VLC orange (#D37918) and #1B1B1B greys; the
   window bars use #1B1B1B instead of black
+- dark by default: the colour scheme defaults to Night, and the first-run
+  wizard pre-selects Dark
 - new toolbar control SEEK_BAR_WIDGET (repurposes RESERVED_0X2C): elapsed
   time, a thick rounded seek bar with a thin accent handle, and the length,
   inline in the control row
@@ -18,28 +20,33 @@ A fan-made port of the player screen from Juxtopposed's VLC redesign
   is in the toolbar, giving one thin row
 - play button is an accent pill with a dark glyph, grey while playing
 - controls are pinned by default (solid bars above and below the video)
-- first-run wizard: "Modern" now selects the redesign style, and both
-  layouts keep the controls pinned (it used to reset the toolbar to the
-  stock style and unpin the controls)
+- the top bar shows the media name when the media has no title metadata
+- first-run wizard: "Modern" selects the redesign style and both layouts
+  keep the controls pinned; the colour scheme buttons get explicit ids so
+  the chosen scheme is applied (Qt's automatic ids, -2..-4, were clamped
+  to "System", so the choice was ignored)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  modules/gui/qt/Makefile.am                    |   1 +
- .../qt/dialogs/firstrun/firstrunwizard.cpp    |   6 +-
+ .../qt/dialogs/firstrun/firstrunwizard.cpp    |  14 +-
+ .../gui/qt/dialogs/firstrun/firstrunwizard.ui |   6 +-
  .../toolbar/controlbar_profile_model.cpp      |  67 ++++++++++
  .../toolbar/controlbar_profile_model.hpp      |   3 +-
+ modules/gui/qt/maininterface/mainctx.cpp      |   2 +-
  modules/gui/qt/meson.build                    |   1 +
  modules/gui/qt/player/control_list_model.cpp  |   5 +
  modules/gui/qt/player/control_list_model.hpp  |   5 +-
  modules/gui/qt/player/qml/ControlBar.qml      |  15 ++-
  .../gui/qt/player/qml/PlayerControlLayout.qml |   3 +-
  .../player/qml/PlayerControlbarControls.qml   |   3 +-
+ modules/gui/qt/player/qml/PlayerView.qml      |   2 +-
  .../qml/controlbarcontrols/PlayButton.qml     |  26 ++--
  .../qml/controlbarcontrols/SeekBarWidget.qml  | 123 ++++++++++++++++++
  modules/gui/qt/qt.cpp                         |   2 +-
  modules/gui/qt/style/systempalette.cpp        |   2 +-
  modules/gui/qt/style/systempalette.hpp        |  18 +--
- 15 files changed, 247 insertions(+), 33 deletions(-)
+ 18 files changed, 257 insertions(+), 41 deletions(-)
  create mode 100644 modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
 
 diff --git a/modules/gui/qt/Makefile.am b/modules/gui/qt/Makefile.am
@@ -55,10 +62,25 @@ index 6cdea34..e0d136b 100644
  	player/qml/controlbarcontrols/AspectRatioWidget.qml \
  	player/qml/controlbarcontrols/AtoBButton.qml \
 diff --git a/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp b/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
-index 134de86..d8b9716 100644
+index 134de86..84d1804 100644
 --- a/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
 +++ b/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
-@@ -96,7 +96,7 @@ FirstRunWizard::FirstRunWizard( qt_intf_t *_p_intf, QWidget *parent)
+@@ -66,9 +66,11 @@ FirstRunWizard::FirstRunWizard( qt_intf_t *_p_intf, QWidget *parent)
+     /* Set up the button group for colour schemes. */
+     /* Creating in Qt Designer has unstable ordering when calling buttons() */
+     colorSchemeGroup = new QButtonGroup( this );
+-    colorSchemeGroup->addButton( ui.systemButton );
+-    colorSchemeGroup->addButton( ui.lightButton );
+-    colorSchemeGroup->addButton( ui.darkButton );
++    // explicit ids so checkedId() matches ColorSchemeModel rows (System, Day, Night);
++    // without them Qt assigns -2..-4 and the choice was always reset to System
++    colorSchemeGroup->addButton( ui.systemButton, 0 );
++    colorSchemeGroup->addButton( ui.lightButton, 1 );
++    colorSchemeGroup->addButton( ui.darkButton, 2 );
+     colorSchemeGroup->setExclusive( true );
+ 
+     colorSchemeImages = new QButtonGroup( this );
+@@ -96,7 +98,7 @@ FirstRunWizard::FirstRunWizard( qt_intf_t *_p_intf, QWidget *parent)
      ui.modernButton->setToolTip( qtr("<ul>"
                                       "<li>Client-side decoration</li>"
                                       "<li>No toolbar menu</li>"
@@ -67,7 +89,7 @@ index 134de86..d8b9716 100644
                                       "</ul>") );
  
      /* Remove the cancel button */
-@@ -145,7 +145,7 @@ void FirstRunWizard::finish()
+@@ -145,7 +147,7 @@ void FirstRunWizard::finish()
      config_PutInt( "qt-menubar", ui.layoutGroup->checkedId() );
      config_PutInt( "qt-titlebar", ui.layoutGroup->checkedId() );
  
@@ -76,7 +98,7 @@ index 134de86..d8b9716 100644
  
      {
          ControlbarProfileModel* controlbarModel = p_intf->p_mi->controlbarProfileModel();
-@@ -155,7 +155,7 @@ void FirstRunWizard::finish()
+@@ -155,7 +157,7 @@ void FirstRunWizard::finish()
          if( ui.layoutGroup->checkedId() )
              style = ControlbarProfileModel::Style::CLASSIC_STYLE;
          else
@@ -85,6 +107,30 @@ index 134de86..d8b9716 100644
  
          std::unique_ptr<ControlbarProfile> profile( controlbarModel->generateProfileFromStyle( style ) );
          assert( profile );
+diff --git a/modules/gui/qt/dialogs/firstrun/firstrunwizard.ui b/modules/gui/qt/dialogs/firstrun/firstrunwizard.ui
+index 3744f91..8abba94 100644
+--- a/modules/gui/qt/dialogs/firstrun/firstrunwizard.ui
++++ b/modules/gui/qt/dialogs/firstrun/firstrunwizard.ui
+@@ -223,6 +223,9 @@
+         <property name="text">
+          <string>Dark</string>
+         </property>
++        <property name="checked">
++         <bool>true</bool>
++        </property>
+        </widget>
+       </item>
+       <item>
+@@ -277,9 +280,6 @@
+         <property name="text">
+          <string>System </string>
+         </property>
+-        <property name="checked">
+-         <bool>true</bool>
+-        </property>
+        </widget>
+       </item>
+       <item>
 diff --git a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
 index ec8476e..270d9a9 100644
 --- a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
@@ -177,6 +223,19 @@ index c943b8c..f891714 100644
      };
  
      // Editable:
+diff --git a/modules/gui/qt/maininterface/mainctx.cpp b/modules/gui/qt/maininterface/mainctx.cpp
+index 125ac1c..00ca659 100644
+--- a/modules/gui/qt/maininterface/mainctx.cpp
++++ b/modules/gui/qt/maininterface/mainctx.cpp
+@@ -500,7 +500,7 @@ void MainCtx::loadFromSettingsImpl(const bool callSignals)
+ 
+     loadFromSettings(m_lyricsMode, "MainWindow/lyrics-mode", true, this, &MainCtx::lyricsModeChanged);
+ 
+-    const auto colorSchemeIndex = getSettings()->value( "MainWindow/color-scheme-index", 0 ).toInt();
++    const auto colorSchemeIndex = getSettings()->value( "MainWindow/color-scheme-index", 2 /* Night: the VLC Redesign is dark-first */ ).toInt();
+     m_colorScheme->setCurrentIndex(colorSchemeIndex);
+ 
+     /* user interface scale factor */
 diff --git a/modules/gui/qt/meson.build b/modules/gui/qt/meson.build
 index e8e780f..970bf62 100644
 --- a/modules/gui/qt/meson.build
@@ -307,6 +366,19 @@ index af16535..08d90b7 100644
      ]
  
      function control(id) {
+diff --git a/modules/gui/qt/player/qml/PlayerView.qml b/modules/gui/qt/player/qml/PlayerView.qml
+index 4f88a63..4575be9 100644
+--- a/modules/gui/qt/player/qml/PlayerView.qml
++++ b/modules/gui/qt/player/qml/PlayerView.qml
+@@ -955,7 +955,7 @@ FocusScope {
+                   resumeVisible)
+ 
+         focus: true
+-        title: Player.title
++        title: Player.title || Player.name // VLC Redesign: always show what is playing
+ 
+         pinControls: MainCtx.pinVideoControls
+ 
 diff --git a/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
 index abc7acc..641734c 100644
 --- a/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml

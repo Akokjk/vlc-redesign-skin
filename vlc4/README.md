@@ -21,14 +21,18 @@ Paused, the play pill turns orange:
   from 2026-12-03. Newer VLC versions may need the patch updated.
 - **Only the player screen is covered.** The library, settings, subtitle timeline, onboarding and the rest of the
   video's ideas aren't in it.
-- **Limited testing.** It's tested only on Ubuntu 26.04 (Qt 6.10), on an X11 display. It hasn't been tried on Windows
-  or macOS, or on a native Wayland session.
+- **Limited testing.** It's tested only on Ubuntu 26.04 (Qt 6.10), including a GNOME Wayland desktop through
+  XWayland. It hasn't been tried on Windows or macOS.
+- **Wayland goes through XWayland.** On Wayland, `run.sh` starts VLC through XWayland. VLC 4's own Wayland
+  OpenGL output needs an EGL feature (`EGL_KHR_display_reference`) that many systems lack. Without it, VLC falls
+  back to a software output that leaves the space around the video see-through. Set `VLC_NATIVE_WAYLAND=1` to run
+  native Wayland anyway.
 - **Library views may be missing.** On Ubuntu 26.04 they're switched off, because the packaged
   `libmedialibrary` (0.13) is older than VLC 4 needs (0.14).
 
 ## What the patch changes
 
-`0001-qt-vlc-redesign.patch` touches 15 files in `modules/gui/qt` (+247/−33):
+`0001-qt-vlc-redesign.patch` touches 18 files in `modules/gui/qt` (+257/−41):
 
 - **Colours:** the redesign's VLC orange `#D37918` and `#1B1B1B` greys. The bars use `#1B1B1B` instead of
   black. VLC 4's own *accent colour* setting still works, which is the video's "choose your own colour".
@@ -41,8 +45,13 @@ Paused, the play pill turns orange:
   - When the inline seek bar is in the toolbar, the separate slider row disappears.
 - **Play button:** an accent-coloured pill with a dark ▶, which turns grey with ⏸ while playing.
 - **Solid bars:** controls are pinned by default, as solid bars above and below the video.
+- **Dark by default:** the redesign is dark-first, so VLC starts in Night mode and the welcome screen pre-selects
+  *Dark*. You can still pick System or Light.
+- **Title:** the top bar shows the media's name in the centre, falling back to the file name when the file has
+  no title metadata.
 - **First-run wizard:** VLC 4's welcome screen applies the redesign too. *Modern* picks the redesign toolbar,
-  and both choices keep the bars pinned.
+  and both choices keep the bars pinned. It also fixes an upstream bug where the colour scheme picked in the
+  wizard was ignored and always became *System*.
 
 All of this goes through VLC 4's existing toolbar system. You can switch styles or rearrange the row in
 **Tools → Customize Interface**, and the new seek bar is available to drag into any style.
@@ -74,6 +83,8 @@ vlc4/run.sh ~/vlc4-redesign video.mp4
 - **VLC crashes as soon as a video starts, with `wl_proxy_create_wrapper` in the backtrace.** VLC's EGL video output
   guessed the wrong display platform. `run.sh` sets `EGL_PLATFORM=x11` on X11 to prevent this; set it yourself
   if you run the binary directly.
+- **See-through area around the video, or a light theme.** Make sure you start VLC with `run.sh` (see above).
+  If the theme is still light, pick **Night** under the interface preferences' colour scheme.
 - **Old layout.** If you already used VLC 4 (or went through its welcome screen before this fix), your saved
   toolbar wins. Pick **"VLC Redesign (Juxtopposed)"** in **Tools → Customize Interface**, and turn on
   **Pin video controls** in the preferences for the solid bars.
