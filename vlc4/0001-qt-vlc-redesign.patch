@@ -1,0 +1,543 @@
+From 7670051df5b13ae85b3870e06e9c861df78c1a92 Mon Sep 17 00:00:00 2001
+From: Akokjk <3386146+Akokjk@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 17:40:05 -0500
+Subject: [PATCH] qt: VLC Redesign look after Juxtopposed's redesign
+
+A fan-made port of the player screen from Juxtopposed's VLC redesign
+("I Redesigned VLC After 25 Years", https://www.youtube.com/watch?v=ERFeOgqk324).
+
+- palette: the redesign's VLC orange (#D37918) and #1B1B1B greys; the
+  window bars use #1B1B1B instead of black
+- new toolbar control SEEK_BAR_WIDGET (repurposes RESERVED_0X2C): elapsed
+  time, a thick rounded seek bar with a thin accent handle, and the length,
+  inline in the control row
+- new built-in toolbar style "VLC Redesign (Juxtopposed)", listed first so
+  it is the default: previous/play/next and the inline seek bar on the
+  left; cone volume, tracks, settings, queue and fullscreen on the right
+- the control bar hides its separate slider row when the inline seek bar
+  is in the toolbar, giving one thin row
+- play button is an accent pill with a dark glyph, grey while playing
+- controls are pinned by default (solid bars above and below the video)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ modules/gui/qt/Makefile.am                    |   1 +
+ .../toolbar/controlbar_profile_model.cpp      |  67 ++++++++++
+ .../toolbar/controlbar_profile_model.hpp      |   3 +-
+ modules/gui/qt/meson.build                    |   1 +
+ modules/gui/qt/player/control_list_model.cpp  |   5 +
+ modules/gui/qt/player/control_list_model.hpp  |   5 +-
+ modules/gui/qt/player/qml/ControlBar.qml      |  15 ++-
+ .../gui/qt/player/qml/PlayerControlLayout.qml |   3 +-
+ .../player/qml/PlayerControlbarControls.qml   |   3 +-
+ .../qml/controlbarcontrols/PlayButton.qml     |  26 ++--
+ .../qml/controlbarcontrols/SeekBarWidget.qml  | 123 ++++++++++++++++++
+ modules/gui/qt/qt.cpp                         |   2 +-
+ modules/gui/qt/style/systempalette.cpp        |   2 +-
+ modules/gui/qt/style/systempalette.hpp        |  18 +--
+ 14 files changed, 244 insertions(+), 30 deletions(-)
+ create mode 100644 modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
+
+diff --git a/modules/gui/qt/Makefile.am b/modules/gui/qt/Makefile.am
+index 6cdea34..e0d136b 100644
+--- a/modules/gui/qt/Makefile.am
++++ b/modules/gui/qt/Makefile.am
+@@ -1223,6 +1223,7 @@ libqml_module_playercontrols_a_CXXFLAGS = $(libqt_plugin_la_CXXFLAGS)
+ libqml_module_playercontrols_a_CPPFLAGS = $(libqt_plugin_la_CPPFLAGS)
+ libqml_module_playercontrols_a_QML = \
+ 	player/qml/controlbarcontrols/HighResolutionTimeWidget.qml \
++	player/qml/controlbarcontrols/SeekBarWidget.qml \
+ 	player/qml/controlbarcontrols/ArtworkInfoWidget.qml \
+ 	player/qml/controlbarcontrols/AspectRatioWidget.qml \
+ 	player/qml/controlbarcontrols/AtoBButton.qml \
+diff --git a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
+index ec8476e..270d9a9 100644
+--- a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
++++ b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
+@@ -93,6 +93,73 @@ decltype (ControlbarProfileModel::m_defaults)
+                     }
+                 }
+             },
++            {
++                Style::REDESIGN_STYLE,
++                N_("VLC Redesign (Juxtopposed)"),
++                {
++                    {
++                        PlayerControlbarModel::Videoplayer,
++                        {
++                            {
++                                {
++                                    ControlListModel::PREVIOUS_BUTTON,
++                                    ControlListModel::PLAY_BUTTON,
++                                    ControlListModel::NEXT_BUTTON,
++                                    ControlListModel::SEEK_BAR_WIDGET
++                                },
++                                {},
++                                {
++                                    ControlListModel::VOLUME_LEGACY,
++                                    ControlListModel::LANG_BUTTON,
++                                    ControlListModel::EXTENDED_BUTTON,
++                                    ControlListModel::PLAYLIST_BUTTON,
++                                    ControlListModel::FULLSCREEN_BUTTON
++                                }
++                            }
++                        }
++                    },
++                    {
++                        PlayerControlbarModel::Audioplayer,
++                        {
++                            {
++                                {
++                                    ControlListModel::PREVIOUS_BUTTON,
++                                    ControlListModel::PLAY_BUTTON,
++                                    ControlListModel::NEXT_BUTTON,
++                                    ControlListModel::SEEK_BAR_WIDGET
++                                },
++                                {},
++                                {
++                                    ControlListModel::VOLUME_LEGACY,
++                                    ControlListModel::LANG_BUTTON,
++                                    ControlListModel::EXTENDED_BUTTON,
++                                    ControlListModel::PLAYLIST_BUTTON,
++                                    ControlListModel::FULLSCREEN_BUTTON
++                                }
++                            }
++                        }
++                    },
++                    {
++                        PlayerControlbarModel::Miniplayer,
++                        {
++                            {
++                                {
++                                    ControlListModel::ARTWORK_INFO
++                                },
++                                {
++                                    ControlListModel::PREVIOUS_BUTTON,
++                                    ControlListModel::PLAY_BUTTON,
++                                    ControlListModel::NEXT_BUTTON
++                                },
++                                {
++                                    ControlListModel::VOLUME_LEGACY,
++                                    ControlListModel::PLAYLIST_BUTTON
++                                }
++                            }
++                        }
++                    }
++                }
++            },
+             {
+                 Style::DEFAULT_STYLE,
+                 N_("Default Style"),
+diff --git a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.hpp b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.hpp
+index c943b8c..f891714 100644
+--- a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.hpp
++++ b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.hpp
+@@ -51,7 +51,8 @@ public:
+         MINIMALIST_STYLE,
+         ONE_LINER_STYLE,
+         SIMPLEST_STYLE,
+-        CLASSIC_STYLE
++        CLASSIC_STYLE,
++        REDESIGN_STYLE
+     };
+ 
+     // Editable:
+diff --git a/modules/gui/qt/meson.build b/modules/gui/qt/meson.build
+index e8e780f..970bf62 100644
+--- a/modules/gui/qt/meson.build
++++ b/modules/gui/qt/meson.build
+@@ -774,6 +774,7 @@ qml_modules += {
+    'outdir' : 'VLC/PlayerControls',
+    'sources': files(
+        'player/qml/controlbarcontrols/HighResolutionTimeWidget.qml',
++       'player/qml/controlbarcontrols/SeekBarWidget.qml',
+        'player/qml/controlbarcontrols/ArtworkInfoWidget.qml',
+        'player/qml/controlbarcontrols/AspectRatioWidget.qml',
+        'player/qml/controlbarcontrols/AtoBButton.qml',
+diff --git a/modules/gui/qt/player/control_list_model.cpp b/modules/gui/qt/player/control_list_model.cpp
+index 0ebcde7..6a73d29 100644
+--- a/modules/gui/qt/player/control_list_model.cpp
++++ b/modules/gui/qt/player/control_list_model.cpp
+@@ -153,3 +153,8 @@ void ControlListModel::clear()
+     m_controls.clear();
+     endResetModel();
+ }
++
++bool ControlListModel::contains(int control) const
++{
++    return m_controls.contains(static_cast<ControlType>(control));
++}
+diff --git a/modules/gui/qt/player/control_list_model.hpp b/modules/gui/qt/player/control_list_model.hpp
+index 343f7a5..3fd688b 100644
+--- a/modules/gui/qt/player/control_list_model.hpp
++++ b/modules/gui/qt/player/control_list_model.hpp
+@@ -83,7 +83,7 @@ public:
+         PROGRAM_BUTTON,
+         NAVIGATION_BOX,
+         VOLUME_LEGACY,
+-        RESERVED_0X2C,
++        SEEK_BAR_WIDGET, // was RESERVED_0X2C
+         RESERVED_0X2D,
+         RESERVED_0X2E,
+         RESERVED_0X2F,
+@@ -111,7 +111,7 @@ public:
+     Q_ENUM(ControlType)
+ 
+     static_assert(RESERVED_0X1F == 0x1F, "missaligned");
+-    static_assert(RESERVED_0X2C == 0x2C, "missaligned");
++    static_assert(SEEK_BAR_WIDGET == 0x2C, "missaligned");
+     static_assert(RESERVED_0X3F == 0x3F, "missaligned");
+ 
+     // Basic functionality:
+@@ -152,6 +152,7 @@ public slots:
+     Q_INVOKABLE void move(int src,int dest);
+     Q_INVOKABLE void remove(int index);
+     Q_INVOKABLE void clear();
++    Q_INVOKABLE bool contains(int control) const;
+ };
+ 
+ #endif // CONTROLLISTMODEL_HPP
+diff --git a/modules/gui/qt/player/qml/ControlBar.qml b/modules/gui/qt/player/qml/ControlBar.qml
+index bae0673..fc7eb75 100644
+--- a/modules/gui/qt/player/qml/ControlBar.qml
++++ b/modules/gui/qt/player/qml/ControlBar.qml
+@@ -26,6 +26,7 @@ import VLC.MainInterface
+ import VLC.Style
+ import VLC.Widgets as Widgets
+ import VLC.Player
++import VLC.PlayerControls
+ import VLC.Util
+ 
+ T.Pane {
+@@ -53,6 +54,16 @@ T.Pane {
+     property real bookmarksHeight: VLCStyle.controlBarBookmarksHeight
+     property bool showRemainingTime: true
+ 
++    // true when the toolbar has the inline seek bar (VLC Redesign style): then the
++    // separate slider row and time labels are not shown
++    readonly property bool inlineSeekBar: {
++        const m = contentItem?.playerControlLayout?.model
++        if (!m) return false
++        void (m.left.count + m.center.count + m.right.count) // re-evaluate when the lists change
++        return m.left.contains(ControlListModel.SEEK_BAR_WIDGET) || m.center.contains(ControlListModel.SEEK_BAR_WIDGET)
++               || m.right.contains(ControlListModel.SEEK_BAR_WIDGET)
++    }
++
+     property var menu: undefined
+ 
+     signal requestLockUnlockAutoHide(bool lock)
+@@ -268,7 +279,7 @@ T.Pane {
+ 
+             implicitHeight: visible ? Math.max(mediaTime.implicitHeight, mediaRemainingTime.implicitHeight) : 0
+ 
+-            visible: children.length > 0
++            visible: children.length > 0 && !root.inlineSeekBar
+ 
+             children: {
+                 switch (textPosition) {
+@@ -297,7 +308,7 @@ T.Pane {
+                 }
+             }
+ 
+-            visible: children.length > 0
++            visible: children.length > 0 && !root.inlineSeekBar
+ 
+             spacing: VLCStyle.margin_xsmall
+ 
+diff --git a/modules/gui/qt/player/qml/PlayerControlLayout.qml b/modules/gui/qt/player/qml/PlayerControlLayout.qml
+index 9bdca5f..cda4a45 100644
+--- a/modules/gui/qt/player/qml/PlayerControlLayout.qml
++++ b/modules/gui/qt/player/qml/PlayerControlLayout.qml
+@@ -133,7 +133,8 @@ FocusScope {
+                 Layout.minimumWidth: (containsVisibleItem(leftRepeater) && containsVisibleItem(rightRepeater)) ? playerControlLayout.layoutSpacing
+                                                                                                                : 0
+ 
+-                Layout.fillWidth: true
++                Layout.fillWidth: !(playerControlLayout.model?.left?.contains(ControlListModel.SEEK_BAR_WIDGET)
++                                    || playerControlLayout.model?.right?.contains(ControlListModel.SEEK_BAR_WIDGET))
+                 visible: true
+             }
+ 
+diff --git a/modules/gui/qt/player/qml/PlayerControlbarControls.qml b/modules/gui/qt/player/qml/PlayerControlbarControls.qml
+index af16535..08d90b7 100644
+--- a/modules/gui/qt/player/qml/PlayerControlbarControls.qml
++++ b/modules/gui/qt/player/qml/PlayerControlbarControls.qml
+@@ -70,7 +70,8 @@ QtObject {
+         { id: ControlListModel.PLAYER_SWITCH_BUTTON, file: "PlayerSwitchButton.qml", label: VLCIcons.fullscreen, text: qsTr("Switch Player") },
+         { id: ControlListModel.ARTWORK_INFO, file: "ArtworkInfoWidget.qml", label: VLCIcons.info, text: qsTr("Artwork Info") },
+         { id: ControlListModel.PLAYBACK_SPEED_BUTTON, file: "PlaybackSpeedButton.qml", label: "1x", text: qsTr("Playback Speed") },
+-        { id: ControlListModel.HIGH_RESOLUTION_TIME_WIDGET, file: "HighResolutionTimeWidget.qml", label: VLCIcons.time, text: qsTr("High Resolution Time") }
++        { id: ControlListModel.HIGH_RESOLUTION_TIME_WIDGET, file: "HighResolutionTimeWidget.qml", label: VLCIcons.time, text: qsTr("High Resolution Time") },
++        { id: ControlListModel.SEEK_BAR_WIDGET, file: "SeekBarWidget.qml", label: VLCIcons.time, text: qsTr("Seek Bar (inline)") }
+     ]
+ 
+     function control(id) {
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
+index abc7acc..641734c 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
+@@ -47,6 +47,12 @@ T.Control {
+ 
+     property bool _keyOkPressed: false
+ 
++    // VLC Redesign (Juxtopposed): an accent pill with a dark glyph, grey while playing
++    readonly property bool _playing: !paintOnly && Player.playingState !== Player.PLAYING_STATE_PAUSED
++                                     && Player.playingState !== Player.PLAYING_STATE_STOPPED
++    readonly property color _pillColor: _playing ? (cursorInside ? "#808080" : "#6B6B6B")
++                                                 : (cursorInside ? Qt.lighter(theme.accent, 1.12) : theme.accent)
++
+     // Aliases
+ 
+     property alias cursorInside: mouseArea.cursorInside
+@@ -217,10 +223,9 @@ T.Control {
+                 return VLCIcons.play_filled
+         }
+ 
+-        color: cursorInside ? theme.accent
+-                            : "black"  //foreground is always black
++        color: "#161616"  // dark glyph on the pill
+ 
+-        font.pixelSize: Math.round(parent.height / 1.7)
++        font.pixelSize: Math.round(parent.height / 1.9)
+ 
+         font.family: VLCIcons.fontFamily
+ 
+@@ -240,14 +245,14 @@ T.Control {
+     }
+ 
+     background: Item {
+-        implicitWidth: height
++        implicitWidth: Math.round(height * 1.93)  // the redesign's 54x28 pill
+         implicitHeight: VLCStyle.icon_medium
+ 
+         Widgets.AnimatedBackground {
+             anchors.fill: parent
+             anchors.margins: -border.width * 4
+ 
+-            radius: width / 2
++            radius: VLCStyle.dp(8, VLCStyle.scale)
+             border.pixelAligned: false
+ 
+             enabled: theme.initialized
+@@ -258,12 +263,9 @@ T.Control {
+         Rectangle {
+             anchors.fill: parent
+ 
+-            radius: width / 2
++            radius: VLCStyle.dp(6, VLCStyle.scale)
+ 
+-            gradient: Gradient {
+-                GradientStop { position: 0.0; color: "#e25b01" }
+-                GradientStop { position: 1.0; color: "#f89a06" }
+-            }
++            color: root._pillColor
+ 
+             Widgets.RoundedRectangleShadow {
+                 id: hoverShadow
+@@ -280,13 +282,13 @@ T.Control {
+             Rectangle {
+                 id: innerRectangle
+ 
+-                color: "white"
++                color: root._pillColor
+ 
+                 anchors.fill: parent
+                 anchors.margins: _diminished ? (parent.width / 2)
+                                              : VLCStyle.dp(2, VLCStyle.scale)
+ 
+-                radius: width / 2
++                radius: VLCStyle.dp(6, VLCStyle.scale)
+ 
+                 property bool _diminished: false
+ 
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml b/modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
+new file mode 100644
+index 0000000..5e856d1
+--- /dev/null
++++ b/modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
+@@ -0,0 +1,123 @@
++/*****************************************************************************
++ * Copyright (C) 2026 VLC authors and VideoLAN
++ *
++ * Inline seek bar control, after Juxtopposed's VLC redesign: elapsed time, a thick
++ * rounded seek bar with a thin accent handle, and the length, all in the control row,
++ * so the player needs only one thin bar at the bottom.
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation; either version 2 of the License, or
++ * ( at your option ) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
++ *****************************************************************************/
++
++import QtQuick
++import QtQuick.Templates as T
++import QtQuick.Layouts
++
++import VLC.MainInterface
++import VLC.Player
++import VLC.Style
++
++T.Control {
++    id: root
++
++    property bool paintOnly: false
++
++    // Take all the width the row can spare (ControlRepeater fills up to implicitWidth
++    // for controls that declare a minimum width).
++    implicitWidth: VLCStyle.dp(100000, VLCStyle.scale)
++    implicitHeight: VLCStyle.icon_toolbar
++    Layout.minimumWidth: VLCStyle.dp(220, VLCStyle.scale)
++
++    focusPolicy: Qt.NoFocus
++    Accessible.role: Accessible.Slider
++    Accessible.name: qsTr("Progress")
++
++    readonly property ColorContext colorContext: ColorContext {
++        id: theme
++        colorSet: ColorContext.Window
++    }
++
++    readonly property bool _dark: theme.palette ? theme.palette.isDark : true
++    readonly property color _track: _dark ? "#090909" : "#DEDEDE"
++    readonly property color _fill: _dark ? Qt.rgba(theme.accent.r * 0.26, theme.accent.g * 0.26, theme.accent.b * 0.26, 1)
++                                         : Qt.tint(_track, Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35))
++    readonly property real _barHeight: VLCStyle.dp(28, VLCStyle.scale)
++
++    contentItem: RowLayout {
++        spacing: VLCStyle.margin_small
++
++        T.Label {
++            text: root.paintOnly ? "00:00" : Player.time.formatHMS()
++            color: theme.fg.secondary
++            font.pixelSize: VLCStyle.fontSize_normal
++            Layout.alignment: Qt.AlignVCenter
++        }
++
++        T.Slider {
++            id: seek
++
++            Layout.fillWidth: true
++            Layout.preferredHeight: root._barHeight
++            Layout.alignment: Qt.AlignVCenter
++
++            from: 0
++            to: 1
++            live: true
++            enabled: !root.paintOnly && (Player.playingState === Player.PLAYING_STATE_PLAYING
++                                         || Player.playingState === Player.PLAYING_STATE_PAUSED)
++
++            Component.onCompleted: value = Player.position
++            Connections {
++                target: Player
++                function onPositionChanged() {
++                    if (!seek.pressed)
++                        seek.value = Player.position
++                }
++            }
++            onMoved: Player.position = value
++
++            background: Rectangle {
++                implicitHeight: root._barHeight
++                radius: VLCStyle.dp(6, VLCStyle.scale)
++                color: root._track
++
++                Rectangle {
++                    x: VLCStyle.dp(2, VLCStyle.scale)
++                    y: VLCStyle.dp(2, VLCStyle.scale)
++                    height: parent.height - 2 * y
++                    width: Math.max(0, seek.visualPosition * (parent.width - 2 * x))
++                    radius: VLCStyle.dp(4, VLCStyle.scale)
++                    color: root._fill
++                    visible: width > radius
++                }
++            }
++
++            handle: Rectangle {
++                x: seek.leftPadding + seek.visualPosition * (seek.availableWidth - width)
++                y: seek.topPadding + (seek.availableHeight - height) / 2
++                implicitWidth: VLCStyle.dp(8, VLCStyle.scale)
++                implicitHeight: root._barHeight
++                radius: VLCStyle.dp(3, VLCStyle.scale)
++                color: seek.pressed || seek.hovered ? Qt.lighter(theme.accent, 1.15) : theme.accent
++            }
++        }
++
++        T.Label {
++            text: root.paintOnly ? "00:00" : Player.length.formatHMS()
++            color: theme.fg.secondary
++            font.pixelSize: VLCStyle.fontSize_normal
++            Layout.alignment: Qt.AlignVCenter
++        }
++    }
++}
+diff --git a/modules/gui/qt/qt.cpp b/modules/gui/qt/qt.cpp
+index 0a31f09..6352a7a 100644
+--- a/modules/gui/qt/qt.cpp
++++ b/modules/gui/qt/qt.cpp
+@@ -424,7 +424,7 @@ vlc_module_begin ()
+     add_bool( "qt-embedded-open", false, QT_NATIVEOPEN_TEXT,
+                nullptr )
+ 
+-    add_bool( "qt-pin-controls", false, QT_PIN_CONTROLS_TEXT, QT_PIN_CONTROLS_LONGTEXT )
++    add_bool( "qt-pin-controls", true, QT_PIN_CONTROLS_TEXT, QT_PIN_CONTROLS_LONGTEXT ) // VLC Redesign: solid bars
+ 
+ 
+     add_obsolete_bool( "qt-advanced-pref" ) /* since 4.0.0 */
+diff --git a/modules/gui/qt/style/systempalette.cpp b/modules/gui/qt/style/systempalette.cpp
+index f7430f4..ebf0443 100644
+--- a/modules/gui/qt/style/systempalette.cpp
++++ b/modules/gui/qt/style/systempalette.cpp
+@@ -727,7 +727,7 @@ void SystemPalette::makeDarkPalette()
+     //window banner & miniplayer
+     {
+         C::ColorSet CS = C::Window;
+-        setColor(CS, C::Bg, C::Primary, C::Normal, Qt::black); //FIXME
++        setColor(CS, C::Bg, C::Primary, C::Normal, darkGrey300); // VLC Redesign: #1B1B1B bars
+         setColor(CS, C::Bg, C::Secondary, C::Normal, Qt::black);
+         setColor(CS, C::Decoration, C::Border, C::Normal, darkGrey800); //FIXME not a predef
+     }
+diff --git a/modules/gui/qt/style/systempalette.hpp b/modules/gui/qt/style/systempalette.hpp
+index dc46724..3ad3959 100644
+--- a/modules/gui/qt/style/systempalette.hpp
++++ b/modules/gui/qt/style/systempalette.hpp
+@@ -111,19 +111,19 @@ public:
+     Q_PROPERTY(CSDMetrics* csdMetrics READ getCSDMetrics NOTIFY CSDMetricsChanged FINAL)
+ 
+     //standard color definitions used by light/dark themes
+-    COLOR_DEFINITION(orange500, "#FF8800");
+-    COLOR_DEFINITION(orange800, "#FF610A");
++    COLOR_DEFINITION(orange500, "#D37918"); // VLC Redesign (Juxtopposed)
++    COLOR_DEFINITION(orange800, "#E8851A");
+ 
+     COLOR_DEFINITION(orange400, "#f89a06"); //FIXME name have been chosen randomly by me
+     COLOR_DEFINITION(orange200, "#e29a06"); //FIXME name have been chosen randomly by me
+ 
+-    COLOR_DEFINITION(darkGrey200, "#1E1E1E");
+-    COLOR_DEFINITION(darkGrey300, "#212121");
+-    COLOR_DEFINITION(darkGrey400, "#242424");
+-    COLOR_DEFINITION(darkGrey500, "#272727");
+-    COLOR_DEFINITION(darkGrey600, "#2A2A2A");
+-    COLOR_DEFINITION(darkGrey700, "#2D2D2D");
+-    COLOR_DEFINITION(darkGrey800, "#303030");
++    COLOR_DEFINITION(darkGrey200, "#161616");
++    COLOR_DEFINITION(darkGrey300, "#1B1B1B");
++    COLOR_DEFINITION(darkGrey400, "#1E1E1E");
++    COLOR_DEFINITION(darkGrey500, "#222222");
++    COLOR_DEFINITION(darkGrey600, "#262626");
++    COLOR_DEFINITION(darkGrey700, "#2A2A2A");
++    COLOR_DEFINITION(darkGrey800, "#2D2D2D");
+ 
+     COLOR_DEFINITION(lightGrey100, "#FAFAFA");
+     COLOR_DEFINITION(lightGrey200, "#F6F6F6");
+-- 
+2.53.0
+

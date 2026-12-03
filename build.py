@@ -45,6 +45,7 @@ SEEK_L, SEEK_R = 254, 428 # seek track: left x, distance of its right end from t
 FS_W, FS_TITLE = 1100, 30 # fullscreen controller: width, title row height
 SEEK_FRAMES, VOL_FRAMES = 100, 26
 SS = 4                    # supersampling for drawn shapes
+K = 1                     # output scale: 1 = normal, 2 = HiDPI (set by --scale)
 
 
 def mix(a, b, k):
@@ -67,6 +68,18 @@ def src(name):
     return frame
 
 
+GEOMETRY = ("x", "y", "width", "height", "minwidth", "minheight", "maxwidth", "maxheight", "thickness", "ymargin", "size")
+
+
+def scale_xml(xml):
+    """Multiply every coordinate and size in the theme by K (the layout is written in 1x units)."""
+    if K == 1:
+        return xml
+    import re
+    xml = re.sub(r'\b(%s)="(-?\d+)"' % "|".join(GEOMETRY), lambda m: f'{m.group(1)}="{int(m.group(2)) * K}"', xml)
+    return re.sub(r'points="([^"]*)"', lambda m: 'points="%s"' % re.sub(r"-?\d+", lambda n: str(int(n.group()) * K), m.group(1)), xml)
+
+
 def extract(folder):
     os.makedirs(DESIGN, exist_ok=True)
     for name, boxes in CROPS.items():
@@ -77,7 +90,8 @@ def extract(folder):
 
 
 def half(img):
-    return img.resize((img.width // 2, img.height // 2), Image.LANCZOS)
+    """2x design pixels -> output pixels (a no-op for the 2x skin, which uses the design at full resolution)."""
+    return img if K == 2 else img.resize((img.width // 2, img.height // 2), Image.LANCZOS)
 
 
 class Skin:
@@ -88,8 +102,9 @@ class Skin:
         self.acc_hi = mix(accent, (255, 255, 255), 0.18)
         self.acc_lo = mix(accent, (0, 0, 0), 0.12)
         self.fill = self.t["fill"](accent, self.t["track"])
-        self.out = os.path.join(HERE, "build", theme)
-        self.vlt = os.path.join(HERE, "skins", f"vlc-redesign-{theme}.vlt")
+        sfx = "-2x" if K == 2 else ""
+        self.out = os.path.join(HERE, "build", theme + sfx)
+        self.vlt = os.path.join(HERE, "skins", f"vlc-redesign-{theme}{sfx}.vlt")
         self.dark_frame = src("player9.png")       # icon shapes are lifted from the dark frame (best contrast)
         self.frame = src(self.t["frame"])          # logo is taken from the theme's own frame
 
@@ -105,7 +120,7 @@ class Skin:
     def paint(self, m, colour, bg, hover=None):
         im = Image.new("RGB", m.size, bg)
         if hover:
-            ImageDraw.Draw(im).rounded_rectangle((1, 1, m.width - 2, m.height - 2), radius=6, fill=hover)
+            ImageDraw.Draw(im).rounded_rectangle((K, K, m.width - 1 - K, m.height - 1 - K), radius=6 * K, fill=hover)
         im.paste(colour, (0, 0, m.width, m.height), m)
         return im
 
@@ -134,8 +149,9 @@ class Skin:
         logo.paste(self.acc, (0, 0, *cone.size), body)
         logo.paste(bar, (0, 0, *cone.size), stripes.point(lambda v: 255 if abs(v - sum(bar) / 3) < 20 else 0))
         self.save(half(logo), "logo")
-        self.save(Image.new("RGB", (6, 20), bar).copy(), "tdiv")
-        d = Image.open(os.path.join(self.out, "tdiv.png")); ImageDraw.Draw(d).line([(2, 0), (2, 19)], fill=self.t["line"]); self.save(d, "tdiv")
+        d = Image.new("RGB", (6 * K, 20 * K), bar)
+        ImageDraw.Draw(d).rectangle((2 * K, 0, 3 * K - 1, 20 * K - 1), fill=self.t["line"])
+        self.save(d, "tdiv")
         m = self.mask(172, 447, 24, frame=src("player1.png"), bg=(16, 15, 15))
         self.save(self.paint(m, self.t["glyph"], self.t["side"]), "item")
 
@@ -150,11 +166,11 @@ class Skin:
         else:
             d.rounded_rectangle((cx - 5.5 * SS, cy - 6 * SS, cx - 1.5 * SS, cy + 6 * SS), radius=SS, fill=g)
             d.rounded_rectangle((cx + 1.5 * SS, cy - 6 * SS, cx + 5.5 * SS, cy + 6 * SS), radius=SS, fill=g)
-        self.save(im.resize((w, h), Image.LANCZOS), name)
+        self.save(im.resize((w * K, h * K), Image.LANCZOS), name)
 
     def seek_bg(self, name, w, h=28):
         t = self.t
-        strip = Image.new("RGB", (w, h * SEEK_FRAMES), t["bar"])
+        strip = Image.new("RGB", (w * K, h * K * SEEK_FRAMES), t["bar"])
         for i in range(SEEK_FRAMES):
             fr = Image.new("RGB", (w * SS, h * SS), t["bar"])
             d = ImageDraw.Draw(fr)
@@ -162,14 +178,14 @@ class Skin:
             x = 2 + (w - 4) * i / (SEEK_FRAMES - 1)
             if x > 4:
                 d.rounded_rectangle((2 * SS, 2 * SS, x * SS, (h - 2) * SS), radius=4 * SS, fill=self.fill)
-            strip.paste(fr.resize((w, h), Image.LANCZOS), (0, i * h))
+            strip.paste(fr.resize((w * K, h * K), Image.LANCZOS), (0, i * h * K))
         self.save(strip, name)
 
     def handles(self):
         for name, col in [("handle", self.acc), ("handle_hi", self.acc_hi)]:
             im = Image.new("RGB", (8 * SS, 28 * SS), self.fill)
             ImageDraw.Draw(im).rounded_rectangle((0, 0, 8 * SS - 1, 28 * SS - 1), radius=3 * SS, fill=col)
-            self.save(im.resize((8, 28), Image.LANCZOS), name)
+            self.save(im.resize((8 * K, 28 * K), Image.LANCZOS), name)
 
     def vol_colour(self, x):
         stops = self.t["vol"]
@@ -195,7 +211,7 @@ class Skin:
             d.ellipse((i, lt, 10 * SS - i, lb), fill=255)
             return m
         outer, inner = wedge(0), wedge(1)
-        strip = Image.new("RGB", (w, h * VOL_FRAMES), t["bar"])
+        strip = Image.new("RGB", (w * K, h * K * VOL_FRAMES), t["bar"])
         for k in range(VOL_FRAMES):
             frac = k / (VOL_FRAMES - 1)
             big = Image.new("RGB", (w * SS, h * SS), t["bar"])
@@ -204,22 +220,23 @@ class Skin:
             if frac > 0:
                 body.paste(ramp.crop((0, 0, int(2 * SS + (big.width - 4 * SS) * frac), big.height)), (0, 0))
             big.paste(body, (0, 0), inner)
-            strip.paste(big.resize((w, h), Image.LANCZOS), (0, k * h))
+            strip.paste(big.resize((w * K, h * K), Image.LANCZOS), (0, k * h * K))
         self.save(strip, "volbg")
 
     def solid(self, name, w, h, rgb):
-        self.save(Image.new("RGB", (w, h), rgb), name)
+        self.save(Image.new("RGB", (w * K, h * K), rgb), name)
 
     def idle_panel(self, w=64, h=64, radius=10):
         im = Image.new("RGB", (w * SS, h * SS), self.t["bar"])
         ImageDraw.Draw(im).rounded_rectangle((0, 0, w * SS - 1, (h + radius) * SS), radius=radius * SS, fill=self.t["idle"])
-        self.save(im.resize((w, h), Image.LANCZOS), "idle")
+        self.save(im.resize((w * K, h * K), Image.LANCZOS), "idle")
 
     def splash(self):
-        cone = self.dark_frame.crop((14, 5, 86, 77)).resize((96, 96), Image.LANCZOS).convert("L")
+        n = 96 * K
+        cone = self.dark_frame.crop((14, 5, 86, 77)).resize((n, n), Image.LANCZOS).convert("L")
         m = cone.point(lambda v: max(0, min(255, (abs(v - 27) - 6) * 8)))
-        im = Image.new("RGB", (96, 96), self.t["idle"])
-        im.paste(mix(self.t["idle"], self.t["glyph"], 0.25), (0, 0, 96, 96), m)
+        im = Image.new("RGB", (n, n), self.t["idle"])
+        im.paste(mix(self.t["idle"], self.t["glyph"], 0.25), (0, 0, n, n), m)
         self.save(im, "splash")
 
     def build_drawn(self):
@@ -365,7 +382,7 @@ class Skin:
         self.build_drawn()
         shutil.copy(FONT, os.path.join(self.out, "font.ttf"))
         with open(os.path.join(self.out, "theme.xml"), "w") as f:
-            f.write(self.theme_xml())
+            f.write(scale_xml(self.theme_xml()))
         if os.path.exists(self.vlt):
             os.remove(self.vlt)
         with zipfile.ZipFile(self.vlt, "w", zipfile.ZIP_DEFLATED) as z:
@@ -378,6 +395,7 @@ def main():
     ap = argparse.ArgumentParser(description="Build the VLC Redesign skins2 skins.")
     ap.add_argument("--theme", choices=["dark", "light", "all"], default="all")
     ap.add_argument("--accent", default="#d37918", help="accent colour (the video's 'choose your own colour'), e.g. #3b82f6")
+    ap.add_argument("--scale", choices=["1", "2", "all"], default="1", help="1 = normal (default), 2 = experimental HiDPI/4K, all = both")
     ap.add_argument("--src", help="folder with a full 2x PNG export of the Figma frames (default: bundled design/ crops)")
     ap.add_argument("--extract-from", metavar="FOLDER", help="refresh design/ crops from a full export, then exit")
     a = ap.parse_args()
@@ -391,8 +409,11 @@ def main():
     if len(h) != 6:
         sys.exit("--accent must look like #rrggbb")
     accent = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-    for theme in (["dark", "light"] if a.theme == "all" else [a.theme]):
-        Skin(theme, accent).build()
+    global K
+    for scale in ([1, 2] if a.scale == "all" else [int(a.scale)]):
+        K = scale
+        for theme in (["dark", "light"] if a.theme == "all" else [a.theme]):
+            Skin(theme, accent).build()
 
 
 if __name__ == "__main__":

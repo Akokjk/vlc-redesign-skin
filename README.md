@@ -1,7 +1,11 @@
 # VLC Redesign skin
 
-A skin for **stock VLC 3** that brings [Juxtopposed](https://www.youtube.com/@juxtopposed)'s VLC redesign
-to the player you already have. It comes in dark and light, works on Linux and Windows, and needs no rebuild of VLC.
+Brings [Juxtopposed](https://www.youtube.com/@juxtopposed)'s VLC redesign to the VLC you use, in two forms:
+
+- **VLC 3: a skin.** Load a `.vlt` file in stock VLC 3. Dark and light, Linux and Windows, no rebuild. That's
+  this page.
+- **VLC 4: a patch.** VLC 4 has no skins, so [`vlc4/`](vlc4/) is a patch to VLC 4's own interface, with a script
+  that builds it. See the [VLC 4 README](vlc4/README.md).
 
 ![Dark skin playing a video](screenshots/dark-playing.png)
 
@@ -34,6 +38,10 @@ Issues and pull requests are welcome.
 | Dark, queue open | Light |
 |---|---|
 | ![Queue sidebar](screenshots/dark-queue.png) | ![Light skin](screenshots/light-playing.png) |
+
+**VLC 4 with the patch** ([details](vlc4/README.md)):
+
+![VLC 4 with the redesign patch](screenshots/vlc4-playing.png)
 
 ## Install
 
@@ -86,6 +94,7 @@ You need Python 3 and [Pillow](https://pypi.org/project/pillow/) (`pip install p
 python3 build.py                       # rebuilds skins/vlc-redesign-dark.vlt and -light.vlt
 python3 build.py --accent "#3b82f6"    # same skins in blue (any #rrggbb)
 python3 build.py --theme light         # just one theme
+python3 build.py --scale 2             # experimental: double-size skins for 4K/HiDPI screens (untested in VLC)
 ```
 
 `build.py` draws every bitmap and writes the skin XML. It reads the design from the small UI crops in
@@ -111,3 +120,4 @@ Things worth knowing if you edit the skin (skins2 quirks found along the way):
 - **VLC and the traffic-cone logo** are trademarks of VideoLAN. This project is not affiliated with VideoLAN.
   Please [donate to VideoLAN](https://www.videolan.org/contribute.html) if you can.
 - **Build script and skin XML:** [MIT](LICENSE).
+- **VLC 4 patch** (`vlc4/0001-qt-vlc-redesign.patch`): GPL-2.0-or-later, like the VLC code it modifies.
