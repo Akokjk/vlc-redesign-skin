@@ -1,4 +1,4 @@
-From a9513cc4828144786eb427c5a79b188e39d0b746 Mon Sep 17 00:00:00 2001
+From 60fca425c1372c75a9483901ad4f3d7a031884fd Mon Sep 17 00:00:00 2001
 From: Akokjk <3386146+Akokjk@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 17:40:05 -0500
 Subject: [PATCH] qt: VLC Redesign look after Juxtopposed's redesign
@@ -6,61 +6,173 @@ Subject: [PATCH] qt: VLC Redesign look after Juxtopposed's redesign
 A fan-made port of the player screen from Juxtopposed's VLC redesign
 ("I Redesigned VLC After 25 Years", https://www.youtube.com/watch?v=ERFeOgqk324).
 
-- palette: the redesign's VLC orange (#D37918) and #1B1B1B greys; the
-  window bars use #1B1B1B instead of black
-- dark by default: the colour scheme defaults to Night, and the first-run
-  wizard pre-selects Dark
-- new toolbar control SEEK_BAR_WIDGET (repurposes RESERVED_0X2C): elapsed
-  time, a thick rounded seek bar with a thin accent handle, and the length,
-  inline in the control row
-- new built-in toolbar style "VLC Redesign (Juxtopposed)", listed first so
-  it is the default: previous/play/next and the inline seek bar on the
-  left; cone volume, tracks, settings, queue and fullscreen on the right
-- the control bar hides its separate slider row when the inline seek bar
-  is in the toolbar, giving one thin row
-- play button is an accent pill with a dark glyph, grey while playing
-- controls are pinned by default (solid bars above and below the video)
-- the top bar shows the media name when the media has no title metadata
-- first-run wizard: "Modern" selects the redesign style and both layouts
-  keep the controls pinned; the colour scheme buttons get explicit ids so
-  the chosen scheme is applied (Qt's automatic ids, -2..-4, were clamped
-  to "System", so the choice was ignored)
+Look
+- the redesign's icons as colourable SVGs (pixmaps/redesign): previous,
+  next, speaker, audio waveform, subtitles, settings, queue, menu,
+  sidebar, folder and the window buttons; IconToolButton and
+  CSDWindowButton gain an iconSource property to draw them
+- palette: VLC orange #D37918, #1B1B1B bars, #8F8F8F icons; dark by
+  default (Night scheme; the first-run wizard pre-selects Dark)
+
+Player screen
+- title bar: cone, menu, queue-sidebar toggle, divider, folder of the
+  playing file (goes back to the library), centred grey title, then
+  minimize, maximize, fullscreen and close; VLC draws its own title bar
+  on Linux too, as on Windows
+- video inset 10 px from the window edges on the bar colour
+- one thin control row, as the new default toolbar style
+  "VLC Redesign (Juxtopposed)": previous, play pill, next, elapsed time,
+  a thick seek bar (new SEEK_BAR_WIDGET), length, then the volume wedge,
+  audio tracks (new AUDIO_TRACKS_BUTTON), subtitles, settings, queue
+- play button: 54x28 accent pill with a dark glyph, grey while playing
+- volume: the legacy cone redrawn as the redesign's wedge, green to red
+- times as HH:MM:SS in grey
+- controls pinned by default; the top bar falls back to the file name
+  when the media has no title metadata
+
+Fixes
+- first-run wizard: "Modern" selects the redesign and keeps the bars
+  pinned; the colour scheme buttons get explicit ids so the chosen scheme
+  is applied (Qt's automatic ids were clamped to "System")
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- modules/gui/qt/Makefile.am                    |   1 +
+ modules/gui/qt/Makefile.am                    |  19 +++
+ modules/gui/qt/assets.qrc                     |  19 +++
  .../qt/dialogs/firstrun/firstrunwizard.cpp    |  14 +-
  .../gui/qt/dialogs/firstrun/firstrunwizard.ui |   6 +-
- .../toolbar/controlbar_profile_model.cpp      |  67 ++++++++++
+ .../toolbar/controlbar_profile_model.cpp      |  67 +++++++++
  .../toolbar/controlbar_profile_model.hpp      |   3 +-
  modules/gui/qt/maininterface/mainctx.cpp      |   2 +-
- modules/gui/qt/meson.build                    |   1 +
+ modules/gui/qt/meson.build                    |   2 +
+ modules/gui/qt/pixmaps/redesign/audio.svg     |   9 ++
+ modules/gui/qt/pixmaps/redesign/back.svg      |   5 +
+ modules/gui/qt/pixmaps/redesign/close.svg     |   5 +
+ modules/gui/qt/pixmaps/redesign/folder.svg    |   5 +
+ .../gui/qt/pixmaps/redesign/fullscreen.svg    |   5 +
+ modules/gui/qt/pixmaps/redesign/maximize.svg  |   5 +
+ modules/gui/qt/pixmaps/redesign/menu.svg      |   7 +
+ modules/gui/qt/pixmaps/redesign/minimize.svg  |   5 +
+ modules/gui/qt/pixmaps/redesign/next.svg      |   6 +
+ modules/gui/qt/pixmaps/redesign/prev.svg      |   6 +
+ modules/gui/qt/pixmaps/redesign/queue.svg     |  10 ++
+ .../gui/qt/pixmaps/redesign/queue_item.svg    |   8 ++
+ modules/gui/qt/pixmaps/redesign/settings.svg  |   6 +
+ modules/gui/qt/pixmaps/redesign/sidebar.svg   |   6 +
+ modules/gui/qt/pixmaps/redesign/subtitles.svg |  10 ++
+ modules/gui/qt/pixmaps/redesign/volume.svg    |   8 ++
+ .../gui/qt/pixmaps/redesign/volume_muted.svg  |   6 +
  modules/gui/qt/player/control_list_model.cpp  |   5 +
- modules/gui/qt/player/control_list_model.hpp  |   5 +-
- modules/gui/qt/player/qml/ControlBar.qml      |  15 ++-
+ modules/gui/qt/player/control_list_model.hpp  |   7 +-
+ modules/gui/qt/player/qml/ControlBar.qml      |  15 +-
  .../gui/qt/player/qml/PlayerControlLayout.qml |   3 +-
- .../player/qml/PlayerControlbarControls.qml   |   3 +-
- modules/gui/qt/player/qml/PlayerView.qml      |   2 +-
- .../qml/controlbarcontrols/PlayButton.qml     |  26 ++--
- .../qml/controlbarcontrols/SeekBarWidget.qml  | 123 ++++++++++++++++++
- modules/gui/qt/qt.cpp                         |   2 +-
- modules/gui/qt/style/systempalette.cpp        |   2 +-
+ .../player/qml/PlayerControlbarControls.qml   |   4 +-
+ modules/gui/qt/player/qml/PlayerView.qml      |  17 ++-
+ modules/gui/qt/player/qml/TopBar.qml          |  77 ++++++++--
+ .../controlbarcontrols/AudioTracksButton.qml  |  93 +++++++++++++
+ .../ExtendedSettingsButton.qml                |   2 +
+ .../controlbarcontrols/FullscreenButton.qml   |   1 +
+ .../qml/controlbarcontrols/LangButton.qml     |   2 +
+ .../qml/controlbarcontrols/NextButton.qml     |   2 +
+ .../qml/controlbarcontrols/PlayButton.qml     |  28 ++--
+ .../qml/controlbarcontrols/PlaylistButton.qml |   2 +
+ .../qml/controlbarcontrols/PreviousButton.qml |   2 +
+ .../qml/controlbarcontrols/SeekBarWidget.qml  | 131 ++++++++++++++++++
+ .../controlbarcontrols/VolumeWidgetLegacy.qml | 106 +++++++-------
+ modules/gui/qt/qt.cpp                         |   4 +-
+ modules/gui/qt/style/systempalette.cpp        |   4 +-
  modules/gui/qt/style/systempalette.hpp        |  18 +--
- 18 files changed, 257 insertions(+), 41 deletions(-)
+ .../gui/qt/widgets/qml/CSDWindowButton.qml    |  19 ++-
+ .../gui/qt/widgets/qml/CSDWindowButtonSet.qml |  75 ++++++++--
+ modules/gui/qt/widgets/qml/IconToolButton.qml |  45 ++++--
+ 48 files changed, 773 insertions(+), 133 deletions(-)
+ create mode 100644 modules/gui/qt/pixmaps/redesign/audio.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/back.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/close.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/folder.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/fullscreen.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/maximize.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/menu.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/minimize.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/next.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/prev.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/queue.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/queue_item.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/settings.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/sidebar.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/subtitles.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/volume.svg
+ create mode 100644 modules/gui/qt/pixmaps/redesign/volume_muted.svg
+ create mode 100644 modules/gui/qt/player/qml/controlbarcontrols/AudioTracksButton.qml
  create mode 100644 modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
 
 diff --git a/modules/gui/qt/Makefile.am b/modules/gui/qt/Makefile.am
-index 6cdea34..e0d136b 100644
+index 6cdea34..1b92f91 100644
 --- a/modules/gui/qt/Makefile.am
 +++ b/modules/gui/qt/Makefile.am
-@@ -1223,6 +1223,7 @@ libqml_module_playercontrols_a_CXXFLAGS = $(libqt_plugin_la_CXXFLAGS)
+@@ -821,6 +821,23 @@ libqt_plugin_la_RES = \
+ 	pixmaps/icons/ic_album_cover.svg \
+ 	pixmaps/icons/ic_aspect_ratio.svg \
+ 	pixmaps/icons/atob.svg \
++	pixmaps/redesign/audio.svg \
++	pixmaps/redesign/back.svg \
++	pixmaps/redesign/close.svg \
++	pixmaps/redesign/folder.svg \
++	pixmaps/redesign/fullscreen.svg \
++	pixmaps/redesign/maximize.svg \
++	pixmaps/redesign/menu.svg \
++	pixmaps/redesign/minimize.svg \
++	pixmaps/redesign/next.svg \
++	pixmaps/redesign/prev.svg \
++	pixmaps/redesign/queue.svg \
++	pixmaps/redesign/queue_item.svg \
++	pixmaps/redesign/settings.svg \
++	pixmaps/redesign/sidebar.svg \
++	pixmaps/redesign/subtitles.svg \
++	pixmaps/redesign/volume.svg \
++	pixmaps/redesign/volume_muted.svg \
+ 	pixmaps/icons/ic_audiosub.svg \
+ 	pixmaps/icons/back.svg \
+ 	pixmaps/icons/ic_fluent_bookmark.svg \
+@@ -1223,6 +1240,8 @@ libqml_module_playercontrols_a_CXXFLAGS = $(libqt_plugin_la_CXXFLAGS)
  libqml_module_playercontrols_a_CPPFLAGS = $(libqt_plugin_la_CPPFLAGS)
  libqml_module_playercontrols_a_QML = \
  	player/qml/controlbarcontrols/HighResolutionTimeWidget.qml \
 +	player/qml/controlbarcontrols/SeekBarWidget.qml \
++	player/qml/controlbarcontrols/AudioTracksButton.qml \
  	player/qml/controlbarcontrols/ArtworkInfoWidget.qml \
  	player/qml/controlbarcontrols/AspectRatioWidget.qml \
  	player/qml/controlbarcontrols/AtoBButton.qml \
+diff --git a/modules/gui/qt/assets.qrc b/modules/gui/qt/assets.qrc
+index 454322b..7c8fd7c 100644
+--- a/modules/gui/qt/assets.qrc
++++ b/modules/gui/qt/assets.qrc
+@@ -10,6 +10,25 @@
+         <file alias="vlc48-aprilfools.png">../../../share/icons/48x48/vlc-aprilfools.png</file>
+         <file alias="vlc128-kb.png">../../../share/icons/128x128/vlc-kb.png</file>
+     </qresource>
++    <qresource prefix="/redesign">
++        <file alias="audio.svg">pixmaps/redesign/audio.svg</file>
++        <file alias="back.svg">pixmaps/redesign/back.svg</file>
++        <file alias="close.svg">pixmaps/redesign/close.svg</file>
++        <file alias="folder.svg">pixmaps/redesign/folder.svg</file>
++        <file alias="fullscreen.svg">pixmaps/redesign/fullscreen.svg</file>
++        <file alias="maximize.svg">pixmaps/redesign/maximize.svg</file>
++        <file alias="menu.svg">pixmaps/redesign/menu.svg</file>
++        <file alias="minimize.svg">pixmaps/redesign/minimize.svg</file>
++        <file alias="next.svg">pixmaps/redesign/next.svg</file>
++        <file alias="prev.svg">pixmaps/redesign/prev.svg</file>
++        <file alias="queue.svg">pixmaps/redesign/queue.svg</file>
++        <file alias="queue_item.svg">pixmaps/redesign/queue_item.svg</file>
++        <file alias="settings.svg">pixmaps/redesign/settings.svg</file>
++        <file alias="sidebar.svg">pixmaps/redesign/sidebar.svg</file>
++        <file alias="subtitles.svg">pixmaps/redesign/subtitles.svg</file>
++        <file alias="volume.svg">pixmaps/redesign/volume.svg</file>
++        <file alias="volume_muted.svg">pixmaps/redesign/volume_muted.svg</file>
++    </qresource>
+     <qresource prefix="/icons">
+         <file alias="atob.svg">pixmaps/icons/atob.svg</file>
+         <file alias="ic_fluent_arrow_download_24_regular.svg">pixmaps/icons/ic_fluent_arrow_download_24_regular.svg</file>
 diff --git a/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp b/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
 index 134de86..84d1804 100644
 --- a/modules/gui/qt/dialogs/firstrun/firstrunwizard.cpp
@@ -132,7 +244,7 @@ index 3744f91..8abba94 100644
        </item>
        <item>
 diff --git a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
-index ec8476e..270d9a9 100644
+index ec8476e..f4a397b 100644
 --- a/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
 +++ b/modules/gui/qt/dialogs/toolbar/controlbar_profile_model.cpp
 @@ -93,6 +93,73 @@ decltype (ControlbarProfileModel::m_defaults)
@@ -156,10 +268,10 @@ index ec8476e..270d9a9 100644
 +                                {},
 +                                {
 +                                    ControlListModel::VOLUME_LEGACY,
++                                    ControlListModel::AUDIO_TRACKS_BUTTON,
 +                                    ControlListModel::LANG_BUTTON,
 +                                    ControlListModel::EXTENDED_BUTTON,
-+                                    ControlListModel::PLAYLIST_BUTTON,
-+                                    ControlListModel::FULLSCREEN_BUTTON
++                                    ControlListModel::PLAYLIST_BUTTON
 +                                }
 +                            }
 +                        }
@@ -177,10 +289,10 @@ index ec8476e..270d9a9 100644
 +                                {},
 +                                {
 +                                    ControlListModel::VOLUME_LEGACY,
++                                    ControlListModel::AUDIO_TRACKS_BUTTON,
 +                                    ControlListModel::LANG_BUTTON,
 +                                    ControlListModel::EXTENDED_BUTTON,
-+                                    ControlListModel::PLAYLIST_BUTTON,
-+                                    ControlListModel::FULLSCREEN_BUTTON
++                                    ControlListModel::PLAYLIST_BUTTON
 +                                }
 +                            }
 +                        }
@@ -237,17 +349,232 @@ index 125ac1c..00ca659 100644
  
      /* user interface scale factor */
 diff --git a/modules/gui/qt/meson.build b/modules/gui/qt/meson.build
-index e8e780f..970bf62 100644
+index e8e780f..46aba94 100644
 --- a/modules/gui/qt/meson.build
 +++ b/modules/gui/qt/meson.build
-@@ -774,6 +774,7 @@ qml_modules += {
+@@ -774,6 +774,8 @@ qml_modules += {
     'outdir' : 'VLC/PlayerControls',
     'sources': files(
         'player/qml/controlbarcontrols/HighResolutionTimeWidget.qml',
 +       'player/qml/controlbarcontrols/SeekBarWidget.qml',
++       'player/qml/controlbarcontrols/AudioTracksButton.qml',
         'player/qml/controlbarcontrols/ArtworkInfoWidget.qml',
         'player/qml/controlbarcontrols/AspectRatioWidget.qml',
         'player/qml/controlbarcontrols/AtoBButton.qml',
+diff --git a/modules/gui/qt/pixmaps/redesign/audio.svg b/modules/gui/qt/pixmaps/redesign/audio.svg
+new file mode 100644
+index 0000000..d802849
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/audio.svg
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="9.0" y="16.5" width="2" height="3.0" rx="1.0" fill="#FF00FF"/>
++  <rect x="13.0" y="13.5" width="2" height="9.0" rx="1.0" fill="#FF00FF"/>
++  <rect x="17.0" y="8.5" width="2" height="19.0" rx="1.0" fill="#FF00FF"/>
++  <rect x="21.0" y="11.5" width="2" height="13.0" rx="1.0" fill="#FF00FF"/>
++  <rect x="25.0" y="14.5" width="2" height="7.0" rx="1.0" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/back.svg b/modules/gui/qt/pixmaps/redesign/back.svg
+new file mode 100644
+index 0000000..96d2ee0
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/back.svg
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M25.5 18H11.8M16.6 13.2L11.8 18l4.8 4.8" fill="none" stroke="#FF00FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/close.svg b/modules/gui/qt/pixmaps/redesign/close.svg
+new file mode 100644
+index 0000000..d3b085b
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/close.svg
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M12.8 12.3l10.4 10.4M23.2 12.3L12.8 22.7" fill="none" stroke="#FF00FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/folder.svg b/modules/gui/qt/pixmaps/redesign/folder.svg
+new file mode 100644
+index 0000000..7ba6f1d
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/folder.svg
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M8.9 12.1a2.6 2.6 0 0 1 2.6-2.6h4.2l2.3 2.4h7.5a2.6 2.6 0 0 1 2.6 2.6v8.9a2.6 2.6 0 0 1-2.6 2.6H11.5a2.6 2.6 0 0 1-2.6-2.6z" fill="none" stroke="#FF00FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/fullscreen.svg b/modules/gui/qt/pixmaps/redesign/fullscreen.svg
+new file mode 100644
+index 0000000..1f26bde
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/fullscreen.svg
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M11.8 15.3v-3a0.8 0.8 0 0 1 0.8-0.8h3M20.3 11.5h3a0.8 0.8 0 0 1 0.8 0.8v3M24.1 19.7v3a0.8 0.8 0 0 1-0.8 0.8h-3M15.6 23.5h-3a0.8 0.8 0 0 1-0.8-0.8v-3" fill="none" stroke="#FF00FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/maximize.svg b/modules/gui/qt/pixmaps/redesign/maximize.svg
+new file mode 100644
+index 0000000..ae8116b
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/maximize.svg
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="11.8" y="11.3" width="12.4" height="12.4" rx="1" fill="none" stroke="#FF00FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/menu.svg b/modules/gui/qt/pixmaps/redesign/menu.svg
+new file mode 100644
+index 0000000..9c56ca3
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/menu.svg
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <circle cx="12" cy="17.5" r="1.5" fill="#FF00FF"/>
++  <circle cx="18" cy="17.5" r="1.5" fill="#FF00FF"/>
++  <circle cx="24" cy="17.5" r="1.5" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/minimize.svg b/modules/gui/qt/pixmaps/redesign/minimize.svg
+new file mode 100644
+index 0000000..7295b81
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/minimize.svg
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="11.5" y="16.5" width="13.0" height="2" rx="1.0" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/next.svg b/modules/gui/qt/pixmaps/redesign/next.svg
+new file mode 100644
+index 0000000..d6d393a
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/next.svg
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="20.5" y="12" width="3" height="12" rx="0.6" fill="#FF00FF"/>
++  <path d="M12.5 12.6v10.8a0.6 0.6 0 0 0 0.95 0.5L20.5 18l-7.05-5.9a0.6 0.6 0 0 0-0.95 0.5z" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/prev.svg b/modules/gui/qt/pixmaps/redesign/prev.svg
+new file mode 100644
+index 0000000..562f3bc
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/prev.svg
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="12.5" y="12" width="3" height="12" rx="0.6" fill="#FF00FF"/>
++  <path d="M23.5 12.6v10.8a0.6 0.6 0 0 1-0.95 0.5L15.5 18l7.05-5.9a0.6 0.6 0 0 1 0.95 0.5z" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/queue.svg b/modules/gui/qt/pixmaps/redesign/queue.svg
+new file mode 100644
+index 0000000..57da995
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/queue.svg
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="9.5" y="12" width="2" height="2" rx="0.5" fill="#FF00FF"/>
++  <rect x="13.5" y="12.0" width="13.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="9.5" y="17" width="2" height="2" rx="0.5" fill="#FF00FF"/>
++  <rect x="13.5" y="17.0" width="13.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="9.5" y="22" width="2" height="2" rx="0.5" fill="#FF00FF"/>
++  <rect x="13.5" y="22.0" width="13.0" height="2" rx="1.0" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/queue_item.svg b/modules/gui/qt/pixmaps/redesign/queue_item.svg
+new file mode 100644
+index 0000000..b1660c7
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/queue_item.svg
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="8.5" y="11.5" width="19.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="8.5" y="16.5" width="10.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="8.5" y="21.5" width="10.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <path d="M22.5 16.6v7.8a0.5 0.5 0 0 0 0.8 0.4l4-3.9a0.5 0.5 0 0 0 0-0.7l-4-3.9a0.5 0.5 0 0 0-0.8 0.4z" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/settings.svg b/modules/gui/qt/pixmaps/redesign/settings.svg
+new file mode 100644
+index 0000000..780fd50
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/settings.svg
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M24.65 18.00 L24.67 18.23 L24.74 18.47 L24.85 18.72 L24.99 18.98 L25.16 19.26 L25.35 19.56 L25.54 19.88 L25.72 20.21 L25.88 20.56 L26.01 20.92 L26.10 21.27 L26.14 21.62 L26.13 21.96 L26.05 22.28 L25.92 22.57 L25.74 22.83 L25.50 23.06 L25.21 23.24 L24.88 23.38 L24.53 23.48 L24.16 23.54 L23.78 23.58 L23.40 23.59 L23.03 23.58 L22.68 23.57 L22.35 23.57 L22.05 23.57 L21.78 23.60 L21.54 23.66 L21.33 23.76 L21.13 23.90 L20.96 24.07 L20.80 24.29 L20.65 24.55 L20.49 24.84 L20.32 25.15 L20.14 25.47 L19.94 25.79 L19.72 26.11 L19.48 26.40 L19.22 26.65 L18.93 26.86 L18.63 27.02 L18.32 27.12 L18.00 27.15 L17.68 27.12 L17.37 27.02 L17.07 26.86 L16.78 26.65 L16.52 26.40 L16.28 26.11 L16.06 25.79 L15.86 25.47 L15.68 25.15 L15.51 24.84 L15.35 24.55 L15.20 24.29 L15.04 24.07 L14.87 23.90 L14.68 23.76 L14.46 23.66 L14.22 23.60 L13.95 23.57 L13.65 23.57 L13.32 23.57 L12.97 23.58 L12.60 23.59 L12.22 23.58 L11.84 23.54 L11.47 23.48 L11.12 23.38 L10.79 23.24 L10.50 23.06 L10.26 22.83 L10.08 22.57 L9.95 22.28 L9.87 21.96 L9.86 21.62 L9.90 21.27 L9.99 20.92 L10.12 20.56 L10.28 20.21 L10.46 19.88 L10.65 19.56 L10.84 19.26 L11.01 18.98 L11.15 18.72 L11.26 18.47 L11.33 18.23 L11.35 18.00 L11.33 17.77 L11.26 17.53 L11.15 17.28 L11.01 17.02 L10.84 16.74 L10.65 16.44 L10.46 16.12 L10.28 15.79 L10.12 15.44 L9.99 15.08 L9.90 14.73 L9.86 14.38 L9.87 14.04 L9.95 13.72 L10.08 13.42 L10.26 13.17 L10.50 12.94 L10.79 12.76 L11.12 12.62 L11.47 12.52 L11.84 12.46 L12.22 12.42 L12.60 12.41 L12.97 12.42 L13.32 12.43 L13.65 12.43 L13.95 12.43 L14.22 12.40 L14.46 12.34 L14.67 12.24 L14.87 12.10 L15.04 11.93 L15.20 11.71 L15.35 11.45 L15.51 11.16 L15.68 10.85 L15.86 10.53 L16.06 10.21 L16.28 9.89 L16.52 9.60 L16.78 9.35 L17.07 9.14 L17.37 8.98 L17.68 8.88 L18.00 8.85 L18.32 8.88 L18.63 8.98 L18.93 9.14 L19.22 9.35 L19.48 9.60 L19.72 9.89 L19.94 10.21 L20.14 10.53 L20.32 10.85 L20.49 11.16 L20.65 11.45 L20.80 11.71 L20.96 11.93 L21.13 12.10 L21.33 12.24 L21.54 12.34 L21.78 12.40 L22.05 12.43 L22.35 12.43 L22.68 12.43 L23.03 12.42 L23.40 12.41 L23.78 12.42 L24.16 12.46 L24.53 12.52 L24.88 12.62 L25.21 12.76 L25.50 12.94 L25.74 13.17 L25.92 13.42 L26.05 13.72 L26.13 14.04 L26.14 14.38 L26.10 14.73 L26.01 15.08 L25.88 15.44 L25.72 15.79 L25.54 16.12 L25.35 16.44 L25.16 16.74 L24.99 17.02 L24.85 17.28 L24.74 17.53 L24.67 17.77 L24.65 18.00z" fill="none" stroke="#FF00FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
++  <path d="M16.2 15.7v4.6a0.5 0.5 0 0 0 0.76 0.43l3.7-2.3a0.5 0.5 0 0 0 0-0.86l-3.7-2.3a0.5 0.5 0 0 0-0.76 0.43z" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/sidebar.svg b/modules/gui/qt/pixmaps/redesign/sidebar.svg
+new file mode 100644
+index 0000000..6f462b8
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/sidebar.svg
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="9.9" y="9.4" width="16.2" height="16.2" rx="3" fill="none" stroke="#FF00FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
++  <rect x="12.0" y="11.5" width="2" height="12.0" rx="1.0" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/subtitles.svg b/modules/gui/qt/pixmaps/redesign/subtitles.svg
+new file mode 100644
+index 0000000..f38ea9f
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/subtitles.svg
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <rect x="7.9" y="10.9" width="20.2" height="14.2" rx="3" fill="none" stroke="#FF00FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
++  <rect x="10.5" y="18.0" width="9.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="21" y="18.0" width="4.5" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="10.5" y="21.0" width="4.0" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="16" y="21.0" width="2" height="2" rx="1.0" fill="#FF00FF"/>
++  <rect x="19.5" y="21.0" width="6.0" height="2" rx="1.0" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/volume.svg b/modules/gui/qt/pixmaps/redesign/volume.svg
+new file mode 100644
+index 0000000..1f56e8c
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/volume.svg
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M9 13.8L17.1 10.9v14.2L9 22.2z" fill="none" stroke="#FF00FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
++  <rect x="20.0" y="16.5" width="2" height="3.0" rx="1.0" fill="#FF00FF"/>
++  <rect x="23.0" y="15.5" width="2" height="5.0" rx="1.0" fill="#FF00FF"/>
++  <rect x="26.0" y="13.5" width="2" height="9.0" rx="1.0" fill="#FF00FF"/>
++</svg>
+diff --git a/modules/gui/qt/pixmaps/redesign/volume_muted.svg b/modules/gui/qt/pixmaps/redesign/volume_muted.svg
+new file mode 100644
+index 0000000..81b5802
+--- /dev/null
++++ b/modules/gui/qt/pixmaps/redesign/volume_muted.svg
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
++  <!-- VLC Redesign icon (after Juxtopposed). #FF00FF is replaced at runtime by the theme colour -->
++  <path d="M9 13.8L17.1 10.9v14.2L9 22.2z" fill="none" stroke="#FF00FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
++  <path d="M21 15l6 6M27 15l-6 6" fill="none" stroke="#FF00FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
 diff --git a/modules/gui/qt/player/control_list_model.cpp b/modules/gui/qt/player/control_list_model.cpp
 index 0ebcde7..6a73d29 100644
 --- a/modules/gui/qt/player/control_list_model.cpp
@@ -262,18 +589,20 @@ index 0ebcde7..6a73d29 100644
 +    return m_controls.contains(static_cast<ControlType>(control));
 +}
 diff --git a/modules/gui/qt/player/control_list_model.hpp b/modules/gui/qt/player/control_list_model.hpp
-index 343f7a5..3fd688b 100644
+index 343f7a5..356e016 100644
 --- a/modules/gui/qt/player/control_list_model.hpp
 +++ b/modules/gui/qt/player/control_list_model.hpp
-@@ -83,7 +83,7 @@ public:
+@@ -83,8 +83,8 @@ public:
          PROGRAM_BUTTON,
          NAVIGATION_BOX,
          VOLUME_LEGACY,
 -        RESERVED_0X2C,
+-        RESERVED_0X2D,
 +        SEEK_BAR_WIDGET, // was RESERVED_0X2C
-         RESERVED_0X2D,
++        AUDIO_TRACKS_BUTTON, // was RESERVED_0X2D
          RESERVED_0X2E,
          RESERVED_0X2F,
+         RESERVED_0X30,
 @@ -111,7 +111,7 @@ public:
      Q_ENUM(ControlType)
  
@@ -353,24 +682,51 @@ index 9bdca5f..cda4a45 100644
              }
  
 diff --git a/modules/gui/qt/player/qml/PlayerControlbarControls.qml b/modules/gui/qt/player/qml/PlayerControlbarControls.qml
-index af16535..08d90b7 100644
+index af16535..f76dd48 100644
 --- a/modules/gui/qt/player/qml/PlayerControlbarControls.qml
 +++ b/modules/gui/qt/player/qml/PlayerControlbarControls.qml
-@@ -70,7 +70,8 @@ QtObject {
+@@ -70,7 +70,9 @@ QtObject {
          { id: ControlListModel.PLAYER_SWITCH_BUTTON, file: "PlayerSwitchButton.qml", label: VLCIcons.fullscreen, text: qsTr("Switch Player") },
          { id: ControlListModel.ARTWORK_INFO, file: "ArtworkInfoWidget.qml", label: VLCIcons.info, text: qsTr("Artwork Info") },
          { id: ControlListModel.PLAYBACK_SPEED_BUTTON, file: "PlaybackSpeedButton.qml", label: "1x", text: qsTr("Playback Speed") },
 -        { id: ControlListModel.HIGH_RESOLUTION_TIME_WIDGET, file: "HighResolutionTimeWidget.qml", label: VLCIcons.time, text: qsTr("High Resolution Time") }
 +        { id: ControlListModel.HIGH_RESOLUTION_TIME_WIDGET, file: "HighResolutionTimeWidget.qml", label: VLCIcons.time, text: qsTr("High Resolution Time") },
-+        { id: ControlListModel.SEEK_BAR_WIDGET, file: "SeekBarWidget.qml", label: VLCIcons.time, text: qsTr("Seek Bar (inline)") }
++        { id: ControlListModel.SEEK_BAR_WIDGET, file: "SeekBarWidget.qml", label: VLCIcons.time, text: qsTr("Seek Bar (inline)") },
++        { id: ControlListModel.AUDIO_TRACKS_BUTTON, file: "AudioTracksButton.qml", label: VLCIcons.volume_high, text: qsTr("Audio Tracks") }
      ]
  
      function control(id) {
 diff --git a/modules/gui/qt/player/qml/PlayerView.qml b/modules/gui/qt/player/qml/PlayerView.qml
-index 4f88a63..4575be9 100644
+index 4f88a63..c4d8226 100644
 --- a/modules/gui/qt/player/qml/PlayerView.qml
 +++ b/modules/gui/qt/player/qml/PlayerView.qml
-@@ -955,7 +955,7 @@ FocusScope {
+@@ -256,10 +256,25 @@ FocusScope {
+ 
+                 focus: true
+ 
++                // VLC Redesign (Juxtopposed): the video sits inset from the window edges, on the bar colour
++                readonly property real _inset: MainCtx.pinVideoControls && !Player.fullscreen ? VLCStyle.dp(10, VLCStyle.scale) : 0
++                Rectangle {
++                    x: 0; y: 0; width: parent._inset; height: parent.height
++                    visible: width > 0
++                    color: windowTheme.bg.primary
++                }
++                Rectangle {
++                    x: parent.width - width; y: 0; width: parent._inset; height: parent.height
++                    visible: width > 0
++                    color: windowTheme.bg.primary
++                }
++
+                 VideoSurface {
+                     id: videoSurface
+ 
+                     anchors.fill: parent
++                    anchors.leftMargin: parent._inset
++                    anchors.rightMargin: parent._inset
+ 
+                     // With regard to `ViewBlockingRectangle`, we
+                     // do not need to prevent painting anything
+@@ -955,7 +970,7 @@ FocusScope {
                    resumeVisible)
  
          focus: true
@@ -379,8 +735,321 @@ index 4f88a63..4575be9 100644
  
          pinControls: MainCtx.pinVideoControls
  
+diff --git a/modules/gui/qt/player/qml/TopBar.qml b/modules/gui/qt/player/qml/TopBar.qml
+index eea8a0e..f35eaee 100644
+--- a/modules/gui/qt/player/qml/TopBar.qml
++++ b/modules/gui/qt/player/qml/TopBar.qml
+@@ -29,6 +29,7 @@ import VLC.Playlist
+ import VLC.Widgets as Widgets
+ import VLC.Menus as Menus
+ import VLC.Util
++import VLC.Player
+ 
+ FocusScope{
+     id: root
+@@ -270,7 +271,7 @@ FocusScope{
+             visible: (root._showTopBar && root.resumeVisible === false)
+ 
+             implicitHeight: VLCStyle.icon_banner + VLCStyle.margin_xxsmall * 2
+-            implicitWidth: backBtn.implicitWidth + logo.implicitWidth + VLCStyle.margin_xxsmall
++            implicitWidth: logo.implicitWidth // VLC Redesign: the back arrow moved to the folder button
+ 
+             Widgets.IconToolButton {
+                 id: backBtn
+@@ -285,7 +286,8 @@ FocusScope{
+ 
+                 AccessibleCompat.id: "topBarBackButton"
+ 
+-                focus: true
++                visible: false // VLC Redesign: replaced by the folder button
++                width: 0
+ 
+                 Navigation.parentItem: root
+                 Navigation.rightItem: menuSelector
+@@ -298,8 +300,7 @@ FocusScope{
+                 id: logo
+ 
+                 anchors.verticalCenter: parent.verticalCenter
+-                anchors.left: backBtn.right
+-                anchors.leftMargin: VLCStyle.margin_xxsmall
++                anchors.left: parent.left
+ 
+                 color: theme.accent
+             }
+@@ -322,7 +323,7 @@ FocusScope{
+ 
+             onHidden: {
+                 if (activeFocus) {
+-                    backBtn.forceActiveFocus()
++                    folderBtn.forceActiveFocus()
+                 }
+             }
+ 
+@@ -332,12 +333,62 @@ FocusScope{
+         }
+     }
+ 
++    // VLC Redesign (Juxtopposed): divider, then the folder of what is playing; clicking goes back to the library
++    Row {
++        id: locationGroup
++
++        anchors.left: playlistGroup.right
++        anchors.leftMargin: VLCStyle.margin_xxsmall
++        anchors.verticalCenter: playlistGroup.verticalCenter
++        spacing: VLCStyle.margin_xxsmall
++        visible: root._showTopBar
++
++        readonly property string folderName: {
++            const u = Player.url.toString()
++            if (u === "")
++                return qsTr("Library")
++            const parts = decodeURIComponent(u).split("/").filter((p) => p.length > 0)
++            return parts.length > 2 ? parts[parts.length - 2] : qsTr("Library")
++        }
++
++        Rectangle {
++            anchors.verticalCenter: parent.verticalCenter
++            width: VLCStyle.dp(1, VLCStyle.scale)
++            height: VLCStyle.dp(20, VLCStyle.scale)
++            color: theme.separator
++        }
++
++        Widgets.IconToolButton {
++            id: folderBtn
++            anchors.verticalCenter: parent.verticalCenter
++            font.pixelSize: VLCStyle.icon_normal
++            text: VLCIcons.back
++            iconSource: "qrc:///redesign/folder.svg"
++            description: qsTr("Back to the library")
++            AccessibleCompat.id: "topBarFolderButton"
++            Navigation.parentItem: root
++            onClicked: root.backRequested()
++            onHoveredChanged: root.requestLockUnlockAutoHide(hovered)
++        }
++
++        T.Label {
++            anchors.verticalCenter: parent.verticalCenter
++            text: locationGroup.folderName
++            color: theme.fg.secondary
++            font.pixelSize: VLCStyle.dp(14, VLCStyle.scale)
++            elide: Text.ElideRight
++            width: Math.min(implicitWidth, VLCStyle.dp(220, VLCStyle.scale))
++
++            TapHandler { onTapped: root.backRequested() }
++        }
++    }
++
+     //FIXME use the the right class
+     T.Label {
+         id: centerTitleText
+ 
+-        readonly property int _leftLimit: logoOrResume.x + logoOrResume.width
+-        readonly property int _rightLimit: playlistGroup.x
++        readonly property int _leftLimit: locationGroup.x + locationGroup.width
++        readonly property int _rightLimit: csdDecorations.visible ? csdDecorations.x : root.width
+         readonly property int _availableWidth: _rightLimit - _leftLimit
+         readonly property int _centerX: ((root.width - centerTitleText.implicitWidth) / 2)
+         readonly property bool _alignHCenter: _centerX > _leftLimit
+@@ -353,9 +404,8 @@ FocusScope{
+         rightPadding: VLCStyle.margin_small
+ 
+         text: root.title
+-        color: theme.fg.primary
++        color: theme.fg.secondary // VLC Redesign: quiet grey title
+         font.pixelSize: VLCStyle.dp(13, VLCStyle.scale)
+-        font.weight: Font.DemiBold
+         elide: Text.ElideRight
+         verticalAlignment: Text.AlignVCenter
+ 
+@@ -429,8 +479,9 @@ FocusScope{
+         spacing: VLCStyle.margin_xxsmall
+ 
+         anchors.top: parent.top
+-        anchors.right: parent.right
+-        anchors.rightMargin: root._sideMargin + extraRightMargin
++        // VLC Redesign: ⋯ and the sidebar toggle sit on the left, after the cone
++        anchors.left: logoOrResume.right
++        anchors.leftMargin: VLCStyle.margin_xsmall
+ 
+         visible: root._showTopBar
+ 
+@@ -447,6 +498,7 @@ FocusScope{
+             height: VLCStyle.bannerButton_height
+ 
+             text: VLCIcons.more
++            iconSource: "qrc:///redesign/menu.svg" // VLC Redesign
+             description: qsTr("Menu")
+ 
+             AccessibleCompat.id: "topBarMenuButton"
+@@ -454,7 +506,7 @@ FocusScope{
+             checked: contextMenu.shown
+ 
+             Navigation.parentItem: root
+-            Navigation.leftItem: backBtn
++            Navigation.leftItem: folderBtn
+             Navigation.rightItem: playlistButton
+ 
+             onClicked: contextMenu.popup(this.mapToGlobal(0, height))
+@@ -486,6 +538,7 @@ FocusScope{
+             objectName: ControlListModel.PLAYLIST_BUTTON
+             font.pixelSize: VLCStyle.icon_banner
+             text: VLCIcons.playlist
++            iconSource: "qrc:///redesign/sidebar.svg" // VLC Redesign: queue sidebar toggle
+             description: qsTr("Play Queue")
+ 
+             AccessibleCompat.id: "topBarPlayqueueButton"
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/AudioTracksButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/AudioTracksButton.qml
+new file mode 100644
+index 0000000..4aecb34
+--- /dev/null
++++ b/modules/gui/qt/player/qml/controlbarcontrols/AudioTracksButton.qml
+@@ -0,0 +1,93 @@
++/*****************************************************************************
++ * Copyright (C) 2021 VLC authors and VideoLAN
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation; either version 2 of the License, or
++ * ( at your option ) any later version.
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
++ *****************************************************************************/
++
++import QtQuick
++
++
++import VLC.Widgets as Widgets
++import VLC.Style
++import VLC.Player
++import VLC.Util
++
++Widgets.IconToolButton {
++    id: root
++
++    // Proprerties
++
++    readonly property var _parentItem: {
++        if ((typeof rootPlayer !== 'undefined') && (rootPlayer !== null))
++            return rootPlayer
++        else
++            return g_mainDisplay
++    }
++
++    // Signals
++
++    signal requestLockUnlockAutoHide(bool lock)
++    signal menuOpened(var menu)
++
++    // Settings
++
++    iconSource: "qrc:///redesign/audio.svg" // VLC Redesign: audio tracks and output
++
++    text: VLCIcons.audiosub
++
++    enabled: menuLoader.status === Loader.Ready
++
++    description: qsTr("Audio tracks")
++
++    AccessibleCompat.id: "audioTracksButton"
++
++    // Events
++
++    onClicked: menuLoader.item.open()
++
++    // Children
++
++    Loader {
++        id: menuLoader
++
++        sourceComponent: TracksMenu {
++            id: menu
++
++            parent: root._parentItem
++
++            x: 0
++            y: (parent.positionSliderY - height)
++            z: 1
++
++            focus: true
++
++            onOpened: {
++                root.requestLockUnlockAutoHide(true)
++                root.menuOpened(menu)
++            }
++
++            onClosed: {
++                root.requestLockUnlockAutoHide(false)
++                root.forceActiveFocus()
++                root.menuOpened(null)
++            }
++        }
++    }
++
++    function forceUnlock() {
++        if((menuLoader)&&(menuLoader.item))
++            menuLoader.item.close()
++    }
++}
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/ExtendedSettingsButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/ExtendedSettingsButton.qml
+index 5c95377..cd68a07 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/ExtendedSettingsButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/ExtendedSettingsButton.qml
+@@ -26,6 +26,8 @@ import VLC.Util
+ Widgets.IconToolButton {
+     id: extdSettingsBtn
+ 
++    iconSource: "qrc:///redesign/settings.svg" // VLC Redesign
++
+     text: VLCIcons.effect_filter
+ 
+     description: qsTr("Extended settings")
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/FullscreenButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/FullscreenButton.qml
+index 5bb88b1..ea7584c 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/FullscreenButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/FullscreenButton.qml
+@@ -24,6 +24,7 @@ import VLC.Player
+ import VLC.Util
+ 
+ Widgets.IconToolButton {
++    iconSource: "qrc:///redesign/fullscreen.svg" // VLC Redesign
+     id: fullScreenBtn
+ 
+     enabled: Player.hasVideoOutput
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/LangButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/LangButton.qml
+index 368c42b..a0d75fc 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/LangButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/LangButton.qml
+@@ -43,6 +43,8 @@ Widgets.IconToolButton {
+ 
+     // Settings
+ 
++    iconSource: "qrc:///redesign/subtitles.svg" // VLC Redesign
++
+     text: VLCIcons.audiosub
+ 
+     enabled: menuLoader.status === Loader.Ready
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/NextButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/NextButton.qml
+index eccb133..ad0d787 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/NextButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/NextButton.qml
+@@ -26,6 +26,8 @@ import VLC.Util
+ Widgets.IconToolButton {
+     id: nextBtn
+ 
++    iconSource: "qrc:///redesign/next.svg" // VLC Redesign
++
+     text: VLCIcons.next
+     enabled: MainPlaylistController.hasNext
+     onClicked: MainPlaylistController.next()
 diff --git a/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
-index abc7acc..641734c 100644
+index abc7acc..40d8dad 100644
 --- a/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
 +++ b/modules/gui/qt/player/qml/controlbarcontrols/PlayButton.qml
 @@ -47,6 +47,12 @@ T.Control {
@@ -414,8 +1083,9 @@ index abc7acc..641734c 100644
  
      background: Item {
 -        implicitWidth: height
-+        implicitWidth: Math.round(height * 1.93)  // the redesign's 54x28 pill
-         implicitHeight: VLCStyle.icon_medium
+-        implicitHeight: VLCStyle.icon_medium
++        implicitWidth: VLCStyle.dp(54, VLCStyle.scale)  // the redesign's 54x28 pill
++        implicitHeight: VLCStyle.dp(28, VLCStyle.scale)
  
          Widgets.AnimatedBackground {
              anchors.fill: parent
@@ -457,12 +1127,38 @@ index abc7acc..641734c 100644
  
                  property bool _diminished: false
  
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/PlaylistButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/PlaylistButton.qml
+index 499cde3..bd7964e 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/PlaylistButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/PlaylistButton.qml
+@@ -27,6 +27,8 @@ import VLC.Util
+ Widgets.IconToolButton {
+     id: playlistBtn
+ 
++    iconSource: "qrc:///redesign/queue.svg" // VLC Redesign
++
+     text: VLCIcons.playlist
+     onClicked: {
+         MainCtx.playqueuePanel.visible = !MainCtx.playqueuePanel.visible
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/PreviousButton.qml b/modules/gui/qt/player/qml/controlbarcontrols/PreviousButton.qml
+index b3a818f..07c309b 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/PreviousButton.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/PreviousButton.qml
+@@ -26,6 +26,8 @@ import VLC.Util
+ Widgets.IconToolButton {
+     id: prevBtn
+ 
++    iconSource: "qrc:///redesign/prev.svg" // VLC Redesign
++
+     text: VLCIcons.previous
+     enabled: MainPlaylistController.hasPrev
+     onClicked: MainPlaylistController.prev()
 diff --git a/modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml b/modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
 new file mode 100644
-index 0000000..5e856d1
+index 0000000..5ac83d7
 --- /dev/null
 +++ b/modules/gui/qt/player/qml/controlbarcontrols/SeekBarWidget.qml
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,131 @@
 +/*****************************************************************************
 + * Copyright (C) 2026 VLC authors and VideoLAN
 + *
@@ -518,14 +1214,22 @@ index 0000000..5e856d1
 +    readonly property color _fill: _dark ? Qt.rgba(theme.accent.r * 0.26, theme.accent.g * 0.26, theme.accent.b * 0.26, 1)
 +                                         : Qt.tint(_track, Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35))
 +    readonly property real _barHeight: VLCStyle.dp(28, VLCStyle.scale)
++    readonly property color _textColor: _dark ? "#8F8F8F" : "#2E2E2E"
++
++    // the redesign always shows hours: 00:02:10
++    function _hms(tick) {
++        const t = tick && tick.valid() ? tick.toSeconds() : 0
++        const p = (n) => (n < 10 ? "0" : "") + n
++        return p(Math.floor(t / 3600)) + ":" + p(Math.floor(t / 60) % 60) + ":" + p(t % 60)
++    }
 +
 +    contentItem: RowLayout {
 +        spacing: VLCStyle.margin_small
 +
 +        T.Label {
-+            text: root.paintOnly ? "00:00" : Player.time.formatHMS()
-+            color: theme.fg.secondary
-+            font.pixelSize: VLCStyle.fontSize_normal
++            text: root.paintOnly ? "00:00:00" : root._hms(Player.time)
++            color: root._textColor
++            font.pixelSize: VLCStyle.dp(13, VLCStyle.scale)
 +            Layout.alignment: Qt.AlignVCenter
 +        }
 +
@@ -579,17 +1283,180 @@ index 0000000..5e856d1
 +        }
 +
 +        T.Label {
-+            text: root.paintOnly ? "00:00" : Player.length.formatHMS()
-+            color: theme.fg.secondary
-+            font.pixelSize: VLCStyle.fontSize_normal
++            text: root.paintOnly ? "00:00:00" : root._hms(Player.length)
++            color: root._textColor
++            font.pixelSize: VLCStyle.dp(13, VLCStyle.scale)
 +            Layout.alignment: Qt.AlignVCenter
 +        }
 +    }
 +}
+diff --git a/modules/gui/qt/player/qml/controlbarcontrols/VolumeWidgetLegacy.qml b/modules/gui/qt/player/qml/controlbarcontrols/VolumeWidgetLegacy.qml
+index 567d0cf..646ceff 100644
+--- a/modules/gui/qt/player/qml/controlbarcontrols/VolumeWidgetLegacy.qml
++++ b/modules/gui/qt/player/qml/controlbarcontrols/VolumeWidgetLegacy.qml
+@@ -16,6 +16,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
+  *****************************************************************************/
+ import QtQuick
++import QtQuick.Shapes
+ 
+ import VLC.PlayerControls
+ import VLC.MainInterface
+@@ -27,7 +28,6 @@ import VLC.Widgets as Widgets
+ VolumeWidget {
+     id: root
+ 
+-    slider.implicitWidth: VLCStyle.dp(64, VLCStyle.scale)
+     slider.opacity: 1.0
+     slider.toolTipFollowsMouse: true
+     slider.toolTipTextProvider: function (value) {
+@@ -40,7 +40,7 @@ VolumeWidget {
+     tickMark.visible: false
+ 
+     sliderPointingToolTip.onTextChanged: {
+-        if ((sliderPointingToolTip.text !== volumeText.text) && !sliderPointingToolTip.visible && _hovered && !_pressed)
++        if (!sliderPointingToolTip.visible && _hovered && !_pressed)
+             toolTipVisibilityTimer.restart()
+     }
+     sliderPointingToolTip.visible: false
+@@ -77,27 +77,29 @@ VolumeWidget {
+         }
+     }
+ 
+-    slider.background: Image {
++    // VLC Redesign (Juxtopposed): speaker icon and the "full cone" wedge, green -> orange -> red
++    button.iconSource: root._player.muted ? "qrc:///redesign/volume_muted.svg" : "qrc:///redesign/volume.svg"
++    slider.implicitWidth: VLCStyle.dp(89, VLCStyle.scale)
++
++    slider.background: Item {
+         id: backgroundImage
+ 
+         x: root.slider.leftPadding
+         y: root.slider.topPadding + root.slider.availableHeight / 2 - height / 2
+ 
+         width: root.slider.availableWidth
+-        height: root.button.height * 0.85 // Using `Slider`'s height causes polish loop
+-
+-        cache: true
+-        fillMode: Image.Pad
+-        horizontalAlignment: Image.AlignLeft
+-        sourceSize: Qt.size(width, height)
+-
+-        // WARNING: SVG does not support RGBA color.
+-        readonly property color opaqueBorder: (root.slider.colorContext.border.a < 1.0) ? (root.slider.colorContext.palette.isDark ? "darkgray"
+-                                                                                                                                   : "gray")
+-                                                                                        : root.slider.colorContext.border
+-
+-        source: SVGColorImage.colorize("qrc:///misc/volume-slider-outside.svg")
+-                             .color1(opaqueBorder).uri() // foreground
++        height: VLCStyle.dp(28, VLCStyle.scale)
++
++        readonly property bool _dark: root.slider.colorContext.palette ? root.slider.colorContext.palette.isDark : true
++        readonly property real _r: height / 2 - VLCStyle.dp(5, VLCStyle.scale) // left tip: 10 px tall
++        function _wedge(w, h, inset) {
++            const r = Math.max(1, h / 2 - (h / 2 - _r) - inset)
++            return [Qt.point(inset + 3, h / 2 - (h / 2 - _r) + inset),
++                    Qt.point(w - inset - 1, inset + 1),
++                    Qt.point(w - inset - 1, h - inset - 1),
++                    Qt.point(inset + 3, h - (h / 2 - _r) - inset),
++                    Qt.point(inset + 3, h / 2 - (h / 2 - _r) + inset)]
++        }
+ 
+         Widgets.AnimatedBackground {
+             anchors.fill: parent
+@@ -112,47 +114,41 @@ VolumeWidget {
+                                                   : Qt.alpha(root.slider.colorContext.visualFocus, 0.0)
+         }
+ 
+-        Image {
+-            z: -1 // Gradient is below parent
+-
+-            anchors.top: parent.top
+-            anchors.bottom: parent.bottom
+-            anchors.left: parent.left
+-
+-            width: (parent.width * root.slider.position)
+-
+-            clip: (root.slider.position < root.slider.to)
+-
+-            cache: true
+-            fillMode: Image.Pad
+-            horizontalAlignment: Image.AlignLeft
+-            sourceSize: Qt.size(parent.width, height)
+-
+-            source: Effects.url(Effects.VolumeSliderGradient, { "maximum": (root.slider.to * 100),
+-                                                                "sliderColors": MainCtx.volumeSliderColors,
+-                                                                "muted": root._player.muted })
++        Shape {
++            anchors.fill: parent
++            preferredRendererType: Shape.CurveRenderer
++            ShapePath {
++                strokeColor: backgroundImage._dark ? "black" : "#787878"
++                strokeWidth: 1
++                fillColor: backgroundImage._dark ? "#090909" : "#888888"
++                joinStyle: ShapePath.RoundJoin
++                PathPolyline { path: backgroundImage._wedge(backgroundImage.width, backgroundImage.height, 0) }
++            }
+         }
+ 
+-        Text {
+-            id: volumeText
+-
+-            font.pixelSize: VLCStyle.fontSize_small
+-            textFormat: Text.PlainText
+-
+-            x: 0
+-            y: -VLCStyle.margin_xxxsmall
+-
+-            horizontalAlignment: Text.AlignRight
+-
+-            text: {
+-                // the real value i.e 'Player.volume' bounds can be different
+-                // from bounds of this widget and we want to show the current
+-                // volume here, so directly use Player.volume instead of "value"
+-
+-                return Math.round(Player.volume * 100) + "%"
++        Item {
++            width: parent.width * root.slider.position
++            height: parent.height
++            clip: true
++
++            Shape {
++                width: backgroundImage.width
++                height: backgroundImage.height
++                preferredRendererType: Shape.CurveRenderer
++                opacity: root._player.muted ? 0.35 : 1
++                ShapePath {
++                    strokeWidth: -1
++                    fillGradient: LinearGradient {
++                        x1: 0; y1: 0; x2: backgroundImage.width; y2: 0
++                        GradientStop { position: 0.0; color: "#7AA613" }
++                        GradientStop { position: 0.35; color: "#849613" }
++                        GradientStop { position: 0.6; color: "#928113" }
++                        GradientStop { position: 0.85; color: "#BA471F" }
++                        GradientStop { position: 1.0; color: "#C83229" }
++                    }
++                    PathPolyline { path: backgroundImage._wedge(backgroundImage.width, backgroundImage.height, 1.5) }
++                }
+             }
+-
+-            color: backgroundImage.opaqueBorder // ###
+         }
+     }
+ }
 diff --git a/modules/gui/qt/qt.cpp b/modules/gui/qt/qt.cpp
-index 0a31f09..6352a7a 100644
+index 0a31f09..e55db0b 100644
 --- a/modules/gui/qt/qt.cpp
 +++ b/modules/gui/qt/qt.cpp
+@@ -415,7 +415,7 @@ vlc_module_begin ()
+ #ifdef _WIN32
+               false                              /* use CSD by default on windows */,
+ #else
+-              true                               /* but not on linux */,
++              false                              /* VLC Redesign: its own title bar on linux too */,
+ #endif
+               QT_CLIENT_SIDE_DECORATION_TEXT, QT_CLIENT_SIDE_DECORATION_LONGTEXT )
+ 
 @@ -424,7 +424,7 @@ vlc_module_begin ()
      add_bool( "qt-embedded-open", false, QT_NATIVEOPEN_TEXT,
                 nullptr )
@@ -600,7 +1467,7 @@ index 0a31f09..6352a7a 100644
  
      add_obsolete_bool( "qt-advanced-pref" ) /* since 4.0.0 */
 diff --git a/modules/gui/qt/style/systempalette.cpp b/modules/gui/qt/style/systempalette.cpp
-index f7430f4..ebf0443 100644
+index f7430f4..122f4e9 100644
 --- a/modules/gui/qt/style/systempalette.cpp
 +++ b/modules/gui/qt/style/systempalette.cpp
 @@ -727,7 +727,7 @@ void SystemPalette::makeDarkPalette()
@@ -612,6 +1479,15 @@ index f7430f4..ebf0443 100644
          setColor(CS, C::Bg, C::Secondary, C::Normal, Qt::black);
          setColor(CS, C::Decoration, C::Border, C::Normal, darkGrey800); //FIXME not a predef
      }
+@@ -759,7 +759,7 @@ void SystemPalette::makeDarkPalette()
+         setColor(CS, C::Bg, C::Primary, C::Normal, Qt::transparent);
+         setColor(CS, C::Bg, C::Secondary, C::Normal, Qt::black);
+ 
+-        setColor(CS, C::Fg, C::Primary, C::Normal, setColorAlpha(Qt::white, 0.6));
++        setColor(CS, C::Fg, C::Primary, C::Normal, setColorAlpha(Qt::white, 0.5)); // VLC Redesign: #8F8F8F icons on #1B1B1B
+         setColor(CS, C::Fg, C::Primary, C::Focused, Qt::white);
+         setColor(CS, C::Fg, C::Primary, C::Hovered, Qt::white);
+         setColor(CS, C::Fg, C::Primary, C::Disabled, setColorAlpha(Qt::white, 0.2));
 diff --git a/modules/gui/qt/style/systempalette.hpp b/modules/gui/qt/style/systempalette.hpp
 index dc46724..3ad3959 100644
 --- a/modules/gui/qt/style/systempalette.hpp
@@ -645,6 +1521,263 @@ index dc46724..3ad3959 100644
  
      COLOR_DEFINITION(lightGrey100, "#FAFAFA");
      COLOR_DEFINITION(lightGrey200, "#F6F6F6");
+diff --git a/modules/gui/qt/widgets/qml/CSDWindowButton.qml b/modules/gui/qt/widgets/qml/CSDWindowButton.qml
+index 29b3bb8..eaafb83 100644
+--- a/modules/gui/qt/widgets/qml/CSDWindowButton.qml
++++ b/modules/gui/qt/widgets/qml/CSDWindowButton.qml
+@@ -22,6 +22,7 @@ import QtQuick.Layouts
+ import VLC.Widgets as Widgets
+ import VLC.MainInterface
+ import VLC.Style
++import VLC.Util
+ 
+ 
+ T.Button {
+@@ -30,6 +31,8 @@ T.Button {
+     property color color
+     property color hoverColor
+     property string iconTxt: ""
++    // VLC Redesign: an SVG icon (with #FF00FF as the paintable colour) drawn instead of the font glyph
++    property url iconSource: ""
+     property bool showHovered: false
+     property bool isThemeDark: false
+     property bool externalPressed: false
+@@ -62,9 +65,22 @@ T.Button {
+     }
+ 
+     contentItem: Item {
++        Image {
++            anchors.centerIn: parent
++            visible: control.iconSource.toString() !== ""
++            readonly property real _size: VLCStyle.dp(36, VLCStyle.scale)
++            width: _size; height: _size
++            sourceSize: Qt.size(_size, _size)
++            source: visible ? SVGColorImage.colorize(control.iconSource)
++                                  .color1(Qt.rgba(control.color.r, control.color.g, control.color.b, 1)).uri()
++                            : ""
++            opacity: control.color.a
++        }
++
+         Widgets.IconLabel {
+             id: icon
+             anchors.centerIn: parent
++            visible: control.iconSource.toString() === ""
+             text: control.iconTxt
+ 
+             font.family:{
+@@ -88,5 +104,6 @@ T.Button {
+     // register this button on the C++ side so WM_NCHITTEST can
+     // find it; unregistration happens automatically when the item
+     // is destroyed
+-    Component.onCompleted: modelData.registerItem(control)
++    // (buttons without a model entry, like the VLC Redesign fullscreen button, are not registered)
++    Component.onCompleted: if (typeof modelData !== "undefined") modelData.registerItem(control)
+ }
+diff --git a/modules/gui/qt/widgets/qml/CSDWindowButtonSet.qml b/modules/gui/qt/widgets/qml/CSDWindowButtonSet.qml
+index 813555b..521bc02 100644
+--- a/modules/gui/qt/widgets/qml/CSDWindowButtonSet.qml
++++ b/modules/gui/qt/widgets/qml/CSDWindowButtonSet.qml
+@@ -21,6 +21,7 @@ import QtQuick.Window
+ 
+ import VLC.MainInterface
+ import VLC.Style
++import VLC.Player
+ 
+ Row {
+     id: windowButtonGroup
+@@ -30,16 +31,18 @@ Row {
+ 
+     width: implicitWidth
+ 
+-    property color color: theme.fg.primary
++    property color color: theme.palette.isDark ? "#8F8F8F" : "#2E2E2E" // VLC Redesign: same grey as the other icons
+     property color hoverColor: theme.bg.primary.alpha(0.5)
+ 
+     readonly property bool useWinIcons: ((MainCtx.osName === MainCtx.Windows)&&(MainCtx.osVersion >= 10))
+ 
+     readonly property bool buttonHovered: {
+-        let h = false
+-        for (let i = 0; i < repeater.count; ++i) {
+-            const button = repeater.itemAt(i)
+-            h = h || button.hovered || button.showHovered
++        let h = fullscreenButton.hovered
++        for (const r of [repeater, closeRepeater]) {
++            for (let i = 0; i < r.count; ++i) {
++                const button = r.itemAt(i)
++                h = h || button.hovered || button.showHovered
++            }
+         }
+ 
+         return h
+@@ -50,10 +53,17 @@ Row {
+         colorSet: ColorContext.Window
+     }
+ 
+-    Repeater {
+-        id: repeater
++    // VLC Redesign (Juxtopposed): minimize, maximize, fullscreen, close
++    readonly property var _buttons: {
++        const list = MainCtx.csdButtonModel.windowCSDButtons
++        const out = []
++        for (let i = 0; i < list.length; ++i)
++            out.push(list[i])
++        return out
++    }
+ 
+-        model: MainCtx.csdButtonModel.windowCSDButtons
++    Component {
++        id: csdButtonDelegate
+ 
+         CSDWindowButton {
+             required property var modelData
+@@ -72,12 +82,24 @@ Row {
+ 
+             isThemeDark: theme.palette.isDark
+ 
++            // VLC Redesign icons (Windows keeps its native glyphs)
++            iconSource: {
++                if (useWinIcons)
++                    return ""
++                switch (modelData.type) {
++                case CSDButton.Minimize: return "qrc:///redesign/minimize.svg"
++                case CSDButton.MaximizeRestore: return "qrc:///redesign/maximize.svg"
++                case CSDButton.Close: return "qrc:///redesign/close.svg"
++                }
++                return ""
++            }
++
+             iconTxt:{
+                 switch (modelData.type) {
+                 case CSDButton.Minimize:
+                 {
+                     if (useWinIcons)
+-                        return "\uE921"
++                        return ""
+ 
+                     else
+                         return VLCIcons.window_minimize
+@@ -87,8 +109,8 @@ Row {
+                 {
+                     if (useWinIcons)
+                         return (MainCtx.intfMainWindow.visibility === Window.Maximized)
+-                                ? "\uE923"
+-                                : "\uE922"
++                                ? ""
++                                : ""
+ 
+                     else
+                         return (MainCtx.intfMainWindow.visibility === Window.Maximized)
+@@ -99,7 +121,7 @@ Row {
+                 case CSDButton.Close:
+                 {
+                     if (useWinIcons)
+-                        return "\uE8BB"
++                        return ""
+ 
+                     else
+                         return VLCIcons.window_close
+@@ -130,4 +152,33 @@ Row {
+             }
+         }
+     }
++
++    Repeater {
++        id: repeater
++
++        model: windowButtonGroup._buttons.filter((b) => b.type !== CSDButton.Close)
++        delegate: csdButtonDelegate
++    }
++
++    CSDWindowButton {
++        id: fullscreenButton
++
++        height: windowButtonGroup.height
++
++        color: windowButtonGroup.color
++        hoverColor: windowButtonGroup.hoverColor
++        isThemeDark: theme.palette.isDark
++
++        iconTxt: Player.fullscreen ? VLCIcons.defullscreen : VLCIcons.fullscreen
++        iconSource: useWinIcons ? "" : "qrc:///redesign/fullscreen.svg"
++
++        onClicked: Player.fullscreen = !Player.fullscreen
++    }
++
++    Repeater {
++        id: closeRepeater
++
++        model: windowButtonGroup._buttons.filter((b) => b.type === CSDButton.Close)
++        delegate: csdButtonDelegate
++    }
+ }
+diff --git a/modules/gui/qt/widgets/qml/IconToolButton.qml b/modules/gui/qt/widgets/qml/IconToolButton.qml
+index 04b7ba3..7a5fac5 100644
+--- a/modules/gui/qt/widgets/qml/IconToolButton.qml
++++ b/modules/gui/qt/widgets/qml/IconToolButton.qml
+@@ -40,6 +40,9 @@ T.ToolButton {
+ 
+     property real radius: VLCStyle.button_radius
+ 
++    // VLC Redesign: an SVG icon (with #FF00FF as the paintable colour) used instead of the font glyph
++    property url iconSource: ""
++
+     // Settings
+ 
+     padding: 0
+@@ -105,19 +108,45 @@ T.ToolButton {
+         radius: control.radius
+     }
+ 
+-    contentItem: Widgets.IconLabel {
+-        text: control.text
++    contentItem: Item {
++        implicitWidth: control.iconSource.toString() !== "" ? svgIcon._size : glyph.implicitWidth
++        implicitHeight: control.iconSource.toString() !== "" ? svgIcon._size : glyph.implicitHeight
++        readonly property real baselineOffset: glyph.baselineOffset
++
++        Widgets.IconLabel {
++            id: glyph
++            anchors.fill: parent
++            visible: control.iconSource.toString() === ""
++
++            text: control.text
+ 
+-        color: control.color
++            color: control.color
+ 
+-        DelayedBehavior on color {
+-            delayedEnabled: theme.initialized
++            DelayedBehavior on color {
++                delayedEnabled: theme.initialized
+ 
+-            ColorAnimation {
+-                duration: VLCStyle.duration_long
++                ColorAnimation {
++                    duration: VLCStyle.duration_long
++                }
+             }
++
++            font: control.font
+         }
+ 
+-        font: control.font
++        // the redesign icons are drawn on a 36-unit grid; at the default toolbar size this is 1:1 with the design
++        Image {
++            id: svgIcon
++            anchors.centerIn: parent
++            visible: control.iconSource.toString() !== ""
++            readonly property real _size: Math.round(control.font.pixelSize * 1.5)
++            width: _size
++            height: _size
++            sourceSize: Qt.size(_size, _size)
++            // the SVG colorizer takes opaque colours only: colour with RGB, apply alpha as opacity
++            source: visible ? SVGColorImage.colorize(control.iconSource)
++                                  .color1(Qt.rgba(control.color.r, control.color.g, control.color.b, 1)).uri()
++                            : ""
++            opacity: control.color.a
++        }
+     }
+ }
 -- 
 2.53.0
 

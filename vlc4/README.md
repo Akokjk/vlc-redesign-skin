@@ -19,8 +19,8 @@ Paused, the play pill turns orange:
 - **VLC 4 isn't released.** This patch targets one development snapshot: commit
   [`18011914`](https://code.videolan.org/videolan/vlc/-/commit/18011914ad5bfaad5a065ff249ef0cdb6bdd89f8)
   from 2026-12-03. Newer VLC versions may need the patch updated.
-- **Only the player screen is covered.** The library, settings, subtitle timeline, onboarding and the rest of the
-  video's ideas aren't in it.
+- **Only the player screen is covered.** It matches the design's player bar for bar (see below), but the library,
+  settings, subtitle timeline, onboarding and the rest of the video's ideas aren't in it.
 - **Limited testing.** It's tested only on Ubuntu 26.04 (Qt 6.10), including a GNOME Wayland desktop through
   XWayland. It hasn't been tried on Windows or macOS.
 - **Wayland goes through XWayland.** On Wayland, `run.sh` starts VLC through XWayland. VLC 4's own Wayland
@@ -32,29 +32,49 @@ Paused, the play pill turns orange:
 
 ## What the patch changes
 
-`0001-qt-vlc-redesign.patch` touches 18 files in `modules/gui/qt` (+257/−41):
+![Design vs. VLC 4 with the patch, bar by bar](../screenshots/vlc4-vs-design.png)
 
-- **Colours:** the redesign's VLC orange `#D37918` and `#1B1B1B` greys. The bars use `#1B1B1B` instead of
-  black. VLC 4's own *accent colour* setting still works, which is the video's "choose your own colour".
-- **One thin control row:**
-  - A new toolbar control, **Seek Bar (inline)**: elapsed time, a thick rounded seek bar with a thin accent
-    handle, then the length.
-  - A new built-in toolbar style, **"VLC Redesign (Juxtopposed)"**, which is the default on a fresh setup.
-    It has previous, play, next and the seek bar on the left. On the right it has the cone volume, tracks
-    (subtitles and audio), settings, queue and fullscreen.
-  - When the inline seek bar is in the toolbar, the separate slider row disappears.
-- **Play button:** an accent-coloured pill with a dark ▶, which turns grey with ⏸ while playing.
-- **Solid bars:** controls are pinned by default, as solid bars above and below the video.
-- **Dark by default:** the redesign is dark-first, so VLC starts in Night mode and the welcome screen pre-selects
-  *Dark*. You can still pick System or Light.
-- **Title:** the top bar shows the media's name in the centre, falling back to the file name when the file has
-  no title metadata.
-- **First-run wizard:** VLC 4's welcome screen applies the redesign too. *Modern* picks the redesign toolbar,
-  and both choices keep the bars pinned. It also fixes an upstream bug where the colour scheme picked in the
-  wizard was ignored and always became *System*.
+`0001-qt-vlc-redesign.patch` touches 48 files in `modules/gui/qt` (+773/−133):
 
-All of this goes through VLC 4's existing toolbar system. You can switch styles or rearrange the row in
-**Tools → Customize Interface**, and the new seek bar is available to drag into any style.
+**Icons and colours**
+- The redesign's icons, redrawn as recolourable SVGs (`pixmaps/redesign/`): previous, next, speaker, audio
+  waveform, subtitles, settings, queue, menu, sidebar, folder, and the window buttons. VLC's own buttons gain an
+  `iconSource` property to draw them, so hover, focus and disabled colours still work.
+- The redesign's colours: VLC orange `#D37918`, `#1B1B1B` bars and `#8F8F8F` icons. VLC 4's accent colour setting
+  still works, which is the video's "choose your own colour".
+- **Dark by default.** VLC starts in Night mode and the welcome screen pre-selects *Dark*. You can still pick
+  System or Light.
+
+**Title bar**
+- The cone, ⋯ (menu), the queue sidebar toggle, a divider, and the folder of the playing file. Clicking the folder
+  goes back to the library.
+- The media's name, centred, in grey. It falls back to the file name when the file has no title metadata.
+- Minimize, maximize, fullscreen and close. VLC draws its own title bar on Linux too, as it already did on Windows.
+
+**Video area**
+- Inset 10 px from the window edges, on the bar colour. Controls are pinned by default, as solid bars above and
+  below the video.
+
+**Control bar**
+One thin row, set up as a new default toolbar style called **"VLC Redesign (Juxtopposed)"**:
+- previous, the play pill and next
+- elapsed time, a thick seek bar (a new *Seek Bar (inline)* control) and the length, as grey `HH:MM:SS`
+- the volume wedge (green → orange → red), audio tracks (a new *Audio Tracks* control), subtitles, settings and
+  queue
+
+Details:
+- **Play button:** a 54×28 accent pill with a dark ▶, which turns grey with ⏸ while playing.
+- **Customising:** you can switch styles or rearrange the row in **Tools → Customize Interface**. The new
+  controls are available in any style.
+
+**First-run wizard**
+- VLC 4's welcome screen applies the redesign: *Modern* picks the redesign toolbar, and the bars stay pinned.
+- It also fixes an upstream bug where the colour scheme picked in the wizard was ignored and always became
+  *System*.
+
+**Not in the patch**
+- the video's rounded corners on the video area (VLC draws the video in a separate native surface)
+- the library, settings and subtitle-timeline redesigns
 
 ## Build it
 
